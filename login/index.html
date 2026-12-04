@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796411489">
+<link rel="stylesheet" href="/login/css/app.css?v=1796411768">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -586,6 +586,7 @@ window._gsTimeout = setTimeout(function(){
       <button class="tab" onclick="showTab('cal')" id="tab-btn-cal">Calendário</button>
       <button class="tab" onclick="showTab('metas')" id="tab-btn-metas">Metas</button>
       <button class="tab" onclick="showTab('relatorio')" id="tab-btn-relatorio">Relatório</button>
+      <button class="tab" onclick="showTab('reserva')" id="tab-btn-reserva">Reserva</button>
     </div>
     <div class="header-actions">
       <div style="display:flex;align-items:center;gap:0;background:rgba(255,255,255,0.07);border:0.5px solid rgba(255,255,255,0.12);border-radius:50px;padding:2px">
@@ -607,6 +608,7 @@ window._gsTimeout = setTimeout(function(){
   <button type="button" class="dk-item" data-tab="semana" onclick="showTab('semana')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Semana</span></button>
   <button type="button" class="dk-item" data-tab="cal" onclick="showTab('cal')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><span>Calendário</span></button>
   <button type="button" class="dk-item" data-tab="metas" onclick="showTab('metas')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Metas</span></button>
+  <button type="button" class="dk-item" data-tab="reserva" onclick="showTab('reserva')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v4H5z"/><path d="M6 8h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9.5 14h5"/></svg><span>Reserva</span><span class="rs-tag" id="dkResNew" hidden>Novo</span></button>
   <button type="button" class="dk-item" data-tab="relatorio" onclick="showTab('relatorio')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Relatório</span></button>
   <div class="dk-spacer"></div>
   <button type="button" class="dk-item" id="dkFredy" onclick="aiToggle()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span id="dkFredyLbl">Conversar com o Fredy</span></button>
@@ -1340,8 +1342,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796411489"></script>
-<script src="/login/js/fredy-rig.js?v=1796411489"></script>
+<script src="/login/js/i18n.js?v=1796411768"></script>
+<script src="/login/js/fredy-rig.js?v=1796411768"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -1466,9 +1468,10 @@ function applyLang(){
   if(rel) rel.textContent='Email';
 
   // ── App tabs ──
-  const tabKeys=['home','renda','bills','dividas','semana','cal','metas','relatorio'];
+  const tabKeys=['home','renda','bills','dividas','semana','cal','metas','relatorio','reserva'];
   document.querySelectorAll('.tab').forEach((el,i)=>{if(tabKeys[i])el.textContent=t('tab_'+tabKeys[i]);});
   document.querySelectorAll('#deskSide [data-tab]').forEach(el=>{const s=el.querySelector('span');if(s)s.textContent=t('sb_'+el.dataset.tab);});
+  {const rn=document.getElementById('dkResNew');if(rn){rn.textContent=t('rs_new');rn.hidden=!_rsIsNew();}}
   {const n=document.getElementById('deskSide');if(n)n.setAttribute('aria-label',t('sb_nav_label'));const f=document.getElementById('dkFredyLbl');if(f)f.textContent=t('sb_fredy');const a=document.getElementById('dkAccountLbl');if(a)a.textContent=t('drawer_account');}
   _dkThemeLbl();
   document.querySelectorAll('.hamburger').forEach(h=>h.setAttribute('aria-label',lang==='en'?'Open menu':'Abrir menu'));
@@ -4145,7 +4148,7 @@ function buildCal(){
         });
         cell.appendChild(dotsEl);
       }
-      if(evs.length||billsDue.length||paidHere.length){cell.style.cursor='pointer';cell.addEventListener('click',((yr,mo,dy)=>()=>openCalDayPanel(yr,mo,dy))(calYear,calMonth,d));}
+      if(evs.length||billsDue.length||paidHere.length||_resOnDay(reservaMovs,_dateToStr(date)).length){cell.style.cursor='pointer';cell.addEventListener('click',((yr,mo,dy)=>()=>openCalDayPanel(yr,mo,dy))(calYear,calMonth,d));}
     }
     cg.appendChild(cell);
   }
@@ -5058,9 +5061,10 @@ const BN_ICONS={
   cal:`<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
   metas:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`,
   relatorio:`<svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+  reserva:`<svg viewBox="0 0 24 24"><path d="M5 4h14v4H5z"/><path d="M6 8h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9.5 14h5"/></svg>`,
 };
 // Barra de baixo (celular): Home, Calendário, Adicionar, Metas, Mais. As outras abas ficam dentro de "Mais".
-const _BN_MAIS=['renda','bills','dividas','semana','relatorio'];
+const _BN_MAIS=['renda','bills','dividas','semana','reserva','relatorio'];
 function _bnKey(tabId){return _BN_MAIS.includes(tabId)?'mais':tabId;}
 let _bnSheetOpener=null;
 function closeBnSheet(){document.getElementById('bnSheet').style.display='none';document.getElementById('bnSheetOverlay').style.display='none';if(_bnSheetOpener&&document.contains(_bnSheetOpener)){try{_bnSheetOpener.focus();}catch(e){}}_bnSheetOpener=null;}
@@ -5078,9 +5082,9 @@ function openBnSheet(kind){
   const add=kind==='add';
   const rows=add
     ?[['renda','re-name','bn_add_renda'],['bills','f-name','bn_add_bill'],['dividas','dv-name','bn_add_divida'],['metas','mt2','bn_add_meta']]
-    :[['renda','','bn_renda'],['bills','','bn_bills'],['dividas','','bn_dividas'],['semana','','bn_semana'],['relatorio','','bn_relatorio'],['__drawer','','bn_settings']];
+    :[['renda','','bn_renda'],['bills','','bn_bills'],['dividas','','bn_dividas'],['semana','','bn_semana'],['reserva','','bn_reserva'],['relatorio','','bn_relatorio'],['__drawer','','bn_settings']];
   document.getElementById('bnSheetTitle').textContent=t(add?'bn_add_title':'bn_mais_title');
-  document.getElementById('bnSheetList').innerHTML=rows.map(([tab,f,k])=>`<button type="button" onclick="_bnGo('${tab}','${f}')" style="display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 14px;border-radius:14px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;text-align:left"><span style="width:22px;height:22px;display:inline-flex;color:var(--accent)">${(BN_ICONS[tab]||BN_ICONS.mais).replace('<svg ','<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ')}</span>${t(k)}</button>`).join('');
+  document.getElementById('bnSheetList').innerHTML=rows.map(([tab,f,k])=>`<button type="button" onclick="_bnGo('${tab}','${f}')" style="display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 14px;border-radius:14px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;text-align:left"><span style="width:22px;height:22px;display:inline-flex;color:var(--accent)">${(BN_ICONS[tab]||BN_ICONS.mais).replace('<svg ','<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ')}</span>${t(k)}${tab==='reserva'&&_rsIsNew()?`<span class="rs-tag">${t('rs_new')}</span>`:''}</button>`).join('');
   document.getElementById('bnSheetOverlay').style.display='block';
   document.getElementById('bnSheet').style.display='block';
   _bnSheetOpener=document.activeElement;
@@ -5142,7 +5146,7 @@ function showTab(tabId){
   document.querySelectorAll('.sec').forEach(s=>s.style.display='');
   document.getElementById('tab-'+tabId).classList.add('on');
   document.body.classList.toggle('tab-not-home',tabId!=='home'); // QA-028: cartão dos 7 dias e os 4 totais só no Início
-  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('on',['home','renda','bills','dividas','semana','cal','metas','relatorio'][i]===tabId));
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('on',['home','renda','bills','dividas','semana','cal','metas','relatorio','reserva'][i]===tabId));
   // sync bottom nav
   ['home','renda','bills','dividas','semana','cal','metas','relatorio','add','mais'].forEach(k=>{
     const el=document.getElementById('bn-'+k);
@@ -8488,7 +8492,8 @@ function renderCalDayPanel(year,month,day){
   const debtInsts=[];
   dividas.forEach(d=>{if(d.no_plano===true){const e=_debtSchedule(d,_dateToStr(new Date()),dateStr).find(x=>!x.late&&x.date===dateStr);if(e)debtInsts.push({d,inst:{num:e.num,amount:e.amount}});return;}const inst=(d.parcelas||[]).find(p=>p.due===dateStr);if(inst)debtInsts.push({d,inst});});
   const paidHere=_mesPaidOn(bills,dateStr); // E4
-  if(!incomeEvs.length&&!billsDue.length&&!metaBillsDue.length&&!debtInsts.length&&!paidHere.length){
+  const resHere=_resOnDay(reservaMovs,dateStr); // Reserva (R12): só registro
+  if(!incomeEvs.length&&!billsDue.length&&!metaBillsDue.length&&!debtInsts.length&&!paidHere.length&&!resHere.length){
     body.innerHTML=`<div class="cal-panel-empty">${t('cal_no_bills')}</div>`;
     return;
   }
@@ -8552,7 +8557,13 @@ function renderCalDayPanel(year,month,day){
     </div>
     <div class="cal-pay-right"><span style="font-size:12px;font-weight:500;color:var(--red)">${fmt(-x.val)}</span></div>
   </div>`).join('');
-  body.innerHTML=incHtml+billsHtml+paidHereHtml+metaHtml+debtHtml;
+  const resHtml=resHere.map(x=>`<div class="cal-pay-row">
+    <div class="cal-pay-left">
+      <span class="cal-pay-icon" style="color:var(--accent)" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v4H5z"/><path d="M6 8h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9.5 14h5"/></svg></span>
+      <div><div class="cal-pay-name">${t(x.tipo==='guardar'?'rs_cal_put':'rs_cal_out')(_resMoney(x.cents))}</div></div>
+    </div>
+  </div>`).join('');
+  body.innerHTML=incHtml+billsHtml+paidHereHtml+metaHtml+debtHtml+resHtml;
 }
 
 // ── META CHECKINS ─────────────────────────────────────────────────
