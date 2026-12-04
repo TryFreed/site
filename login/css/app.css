@@ -476,6 +476,11 @@ body.dark .gs-done{color:#6E9BFF;border-color:rgba(110,155,255,.3)}
 .fredy-tip .fredy{width:40px;height:40px;flex-shrink:0}
 .fredy-tip span{flex:1;min-width:0}
 .fredy-tip button{flex-shrink:0;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);font-family:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.fredy-news{flex-wrap:wrap}
+.fredy-news span{flex:1 1 180px;font-weight:600}
+.fredy-news span b{display:block;font-weight:800}
+.fredy-news .fn-act{display:flex;gap:8px;margin-left:auto}
+.fredy-news .fn-go{background:var(--text);color:var(--card);border-color:var(--text)}
 .sp-plan{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:rgba(10,59,255,.06);border:1px solid rgba(10,59,255,.25)}
 .sp-plan-t{font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--text);margin-bottom:6px}
 .sp-plan ol{margin:0;padding-left:20px;font-size:14px;line-height:1.5;color:var(--text)}
