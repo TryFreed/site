@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796401044">
+<link rel="stylesheet" href="/login/css/app.css?v=1796406082">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -539,6 +539,15 @@ window._gsTimeout = setTimeout(function(){
       <div class="dr-item" role="button" tabindex="0" onkeydown="if(event.target!==this)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="closeDrawer();exportExcel()">
         <div class="dr-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
         <span class="dr-label" data-i18n="cfg_export">Exportar meus dados</span>
+        <svg class="dr-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+      <div class="dr-sep"></div>
+      <div class="dr-item" role="button" tabindex="0" onkeydown="if(event.target!==this)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="openSupportMail()">
+        <div class="dr-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg></div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+          <span class="dr-label" data-i18n="cfg_support">Falar com o suporte</span>
+          <span class="dr-hint-text" style="font-style:normal" data-i18n="cfg_support_sub">Abre seu email para support@tryfreed.com</span>
+        </div>
         <svg class="dr-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </div>
       <div class="dr-sep"></div>
@@ -1328,8 +1337,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796401044"></script>
-<script src="/login/js/fredy-rig.js?v=1796401044"></script>
+<script src="/login/js/i18n.js?v=1796406082"></script>
+<script src="/login/js/fredy-rig.js?v=1796406082"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -5118,6 +5127,7 @@ function closeDrawer(){
   _dlgOut('drawer');
 }
 // ── EXCLUIR CONTA (o próprio usuário; cancela no Stripe e apaga tudo) ──
+function openSupportMail(){const a='support@tryfreed.com';try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(a).catch(()=>{});}catch(e){}_showToast(t('cfg_support_toast'),'#10b981');window.location.href='mailto:'+a+'?subject='+encodeURIComponent(t('cfg_support_subject'));}
 function openWhyModal(){closeDrawer();const m=document.getElementById('whyModal');m.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n);});m.style.display='flex';}
 let _delaccBusy=false;
 function openDeleteAccountModal(){
