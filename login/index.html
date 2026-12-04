@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796398723">
+<link rel="stylesheet" href="/login/css/app.css?v=1796401044">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -101,6 +101,18 @@ window._gsTimeout = setTimeout(function(){
   <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.3-9.2C1.4 8.4 3.6 5 7 5c2 0 3.3 1 5 3 1.7-2 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 16.4 12 21 12 21z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-c-moradia" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+  <symbol id="i-c-alimentacao" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/></symbol>
+  <symbol id="i-c-transporte" viewBox="0 0 24 24"><path d="M4 17v-5l2-5h12l2 5v5"/><path d="M4 12h16"/><path d="M6 17v2M18 17v2"/></symbol>
+  <symbol id="i-c-assinaturas" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 014-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 01-4 4H4"/></symbol>
+  <symbol id="i-c-lazer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2.5 4 2.5S16 14 16 14"/><path d="M9 9.5h.01M15 9.5h.01"/></symbol>
+  <symbol id="i-c-educacao" viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h13v17H6a2 2 0 00-2 2z"/><path d="M4 19V5"/></symbol>
+  <symbol id="i-c-viagem" viewBox="0 0 24 24"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></symbol>
+  <symbol id="i-c-vestuario" viewBox="0 0 24 24"><path d="M8 3l-5 3 2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 01-8 0z"/></symbol>
+  <symbol id="i-c-generosidade" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8S10 3 7.5 4.5 8 8 12 8zm0 0s2-5 4.5-3.5S16 8 12 8z"/></symbol>
+  <symbol id="i-c-divida" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
+  <symbol id="i-c-outros" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
 </svg>
 <!-- LOADING SCREEN -->
 <div id="loadingScreen" style="position:fixed;inset:0;background:#060B1F;display:flex;align-items:center;justify-content:center;z-index:99998;flex-direction:column;gap:14px;transition:opacity .3s">
@@ -597,6 +609,7 @@ window._gsTimeout = setTimeout(function(){
 
   <!-- HOME 2.0: SEPARE ESTA SEMANA (renderSepare) -->
   <div id="separeHero" class="sp-card" style="display:none" aria-live="polite"></div>
+  <section id="catMonthCard" class="cm-card" style="display:none" aria-labelledby="cmTitle"></section>
 
   <!-- WEEK NOTIFICATIONS BANNER -->
   <div class="notif-banner" id="notifBanner">
@@ -779,6 +792,7 @@ window._gsTimeout = setTimeout(function(){
 
   <!-- DESPESAS -->
   <div id="tab-bills" class="sec">
+    <div id="billsHead" class="bc-head"></div>
     <button class="form-toggle-btn" id="billsToggleBtn" onclick="toggleForm('bills')">
       <span class="ftb-icon">+</span>
       <span id="billsToggleLabel" data-i18n="bills_form_title">Adicionar despesa</span>
@@ -1314,8 +1328,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796398723"></script>
-<script src="/login/js/fredy-rig.js?v=1796398723"></script>
+<script src="/login/js/i18n.js?v=1796401044"></script>
+<script src="/login/js/fredy-rig.js?v=1796401044"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -2302,6 +2316,24 @@ function getEventsForDate(date,isFirstWeek){
   return evs;
 }
 
+// CAT-MONTH-START (Despesas por categoria: soma de cada ocorrência no mês de 'now' (dia 1 ao último, data local), pela regra do Calendário (_billHit, dia a dia). Fora: contas de meta (metaId) e contas paradas antes de hoje. Sem dívidas. Centavos inteiros. Só leitura. Teste: tests/unit/cat-month-test.js)
+function _billCatKey(b){const c=b&&b.cat;return (typeof c==='string'&&typeof CATS!=='undefined'&&Object.prototype.hasOwnProperty.call(CATS,c))?c:'outros';}
+function _billCatMonth(bs,now){
+  const n=now||new Date(),y=n.getFullYear(),m=n.getMonth(),last=new Date(y,m+1,0).getDate(),t0=new Date(y,m,n.getDate());
+  const by={};let totalC=0;
+  (bs||[]).forEach(b=>{
+    if(!b||b.metaId||_endedOn(b,t0))return;
+    const v=Math.round(Number(b.val)*100);if(!isFinite(v)||v<=0)return;
+    let hits=0;for(let d=1;d<=last;d++)if(_billHit(b,new Date(y,m,d)))hits++;
+    if(!hits)return;
+    const k=_billCatKey(b),g=by[k]||(by[k]={k,sumC:0});
+    g.sumC+=v*hits;totalC+=v*hits;
+  });
+  const cats=Object.values(by).sort((a,b)=>(Number(b.sumC)-Number(a.sumC))||String(a.k).localeCompare(String(b.k)));
+  return {y,m,totalC,total:totalC/100,cats};
+}
+function _catPct(c,tot){if(!(Number(tot)>0)||!(Number(c)>0))return '0%';const p=Number(c)*100/Number(tot);return p<1?'<1%':Math.round(p)+'%';}
+// CAT-MONTH-END
 // Próximas contas (Home e aviso do topo usam a mesma lista): de hoje (só a data, sem hora) até hoje+n.
 // _billHit já trata semanal, mensal, dia 31/99 → último dia, início, fim, pausa e única vez. Sem "Guardar" de meta e sem as já pagas.
 function _upcomingBills(bs,n,now){
@@ -2738,6 +2770,47 @@ function renderSepare(){
   el.style.display=onHome?'':'none';
   _frMount('sp',el.querySelector('#spFredyBtn'),matchMedia('(max-width:480px)').matches?76:96,face==='think'?'thinking':'happy');
 }
+// Início: card "Despesas do mês, por categoria" (rosca). Só leitura; mesma soma da tela Despesas (_billCatMonth). Até 5 fatias + "Mais N" (cinza, por último).
+function renderCatMonth(){
+  const el=document.getElementById('catMonthCard');
+  if(!el) return;
+  let A=null;
+  try{A=_billCatMonth(bills,new Date());}catch(e){console.error('[catmonth]',e);}
+  if(!A){el.innerHTML='';el.style.display='none';return;}
+  const home=document.getElementById('tab-home');
+  const onHome=!!(home&&home.classList.contains('on'));
+  const C=A.cats,tot=A.totalC;
+  let body='',sub='',all='';
+  if(!C.length){
+    body=`<div class="cm-wrap"><div class="cm-ghost" aria-hidden="true">${fmt(0)}</div><p class="cm-empty">${t('cm_empty')}</p></div>`;
+  }else{
+    const rest=C.slice(5);
+    const sl=rest.length===1?C.slice(0,6):rest.length>1?C.slice(0,5).concat([{k:'mais',sumC:rest.reduce((s,x)=>s+Number(x.sumC),0),merged:rest.length}]):C.slice();
+    let off=0,arcs='',leg='';
+    sl.forEach(g=>{
+      const f=g.sumC*100/tot,dash=Math.max(f-(sl.length>1?1.2:0),.3),nm=g.merged?t('cm_more')(g.merged):CATS[g.k].label,v=fmt(g.sumC/100),pc=_catPct(g.sumC,tot),go=g.merged?'':g.k;
+      arcs+=`<circle class="cm-sl" r="15.9155" cx="21" cy="21" stroke="var(--c-${g.k})" stroke-dasharray="${dash.toFixed(3)} ${(100-dash).toFixed(3)}" stroke-dashoffset="${(-off).toFixed(3)}" aria-hidden="true" onclick="catMonthGo('${go}')"/>`;
+      off+=f;
+      leg+=`<li><button type="button" class="cm-lg" style="--cc:var(--c-${g.k})" onclick="catMonthGo('${go}')" aria-label="${esc(nm)}: ${v}, ${pc}. ${esc(g.merged?t('cm_go_all'):t('cm_go')(nm))}"><span class="cm-sw" aria-hidden="true"></span><span class="cm-n">${esc(nm)}</span><span class="cm-v">${v}</span><span class="cm-p">${pc}</span></button></li>`;
+    });
+    sub=`<p class="cm-sub"><b>${fmt(A.total)}</b> ${t('cm_month')}. ${t('cm_tap')}</p>`;
+    body=`<div class="cm-wrap"><div class="cm-donut"><svg viewBox="0 0 42 42" role="img" aria-label="${esc(t('cm_title'))}: ${fmt(A.total)}, ${C.length} ${t('cm_ctr')(C.length)}">${arcs}</svg><div class="cm-ctr" aria-hidden="true"><b>${C.length}</b><span>${t('cm_ctr')(C.length)}</span></div></div><ul class="cm-leg">${leg}</ul></div>`;
+    all=`<button type="button" class="cm-all" onclick="catMonthGo('')">${t('cm_all')}</button>`;
+  }
+  el.innerHTML=`<h2 class="cm-title" id="cmTitle">${t('cm_title')}</h2>${sub}${body}${all}`;
+  el.style.display=onHome?'':'none';
+}
+// Legenda do card: abre Despesas com a categoria aberta e rola até ela ('' = só abre Despesas, sem expandir nada).
+function catMonthGo(k){
+  if(k){if(!_bcOpen)_bcOpen=new Set();_bcOpen.add(k);}
+  showTab('bills');
+  try{renderBills();}catch(e){console.error('[catmonth]',e);}
+  const el=document.getElementById(k?'bc-'+k:'billsHead');
+  if(!el) return;
+  const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({block:'start',behavior:rm?'auto':'smooth'});
+  if(k){const b=el.querySelector('.bc-h');if(b)b.focus({preventScroll:true});}
+}
 // Casal C2: topo do card do Separe por pessoa (um número por pessoa; contas x guardar só no "Como calculei"). Só leitura.
 function _spCoupleTop(r,day){
   let _noGap=true;try{const _p=computeFredyPlan(r);_noGap=!(_p&&(_p.X>0||_p.A));}catch(e){} // QA-059: 'juntos vocês fecham o mês' só se o Plano também fecha
@@ -2914,6 +2987,7 @@ function spPaid(){
 let _notifDismissed = false;
 function buildNotifBanner(){
   try{renderSepare();}catch(e){console.error('[separe]',e);}
+  try{renderCatMonth();}catch(e){console.error('[catmonth]',e);}
   if(_notifDismissed) return;
   const banner=document.getElementById('notifBanner');
   if(!banner) return;
@@ -3398,8 +3472,19 @@ async function addRenda(){
 }
 
 // DESPESAS
+// Despesas por categoria (acordeão). Categorias abertas continuam abertas entre renderizações; null = primeira vez (abre a maior).
+let _bcOpen=null;
+const _BC_ICON={moradia:'i-c-moradia',alimentacao:'i-c-alimentacao',transporte:'i-c-transporte',saude:'i-heart',assinaturas:'i-c-assinaturas',lazer:'i-c-lazer',educacao:'i-c-educacao',viagem:'i-c-viagem',vestuario:'i-c-vestuario',generosidade:'i-c-generosidade',divida:'i-c-divida',outros:'i-c-outros'};
+function _bcReveal(c){const k=_billCatKey({cat:c});if(!_bcOpen)_bcOpen=new Set();_bcOpen.add(k);}
+function bcToggle(k){
+  if(!_bcOpen)_bcOpen=new Set();
+  const o=!_bcOpen.has(k);if(o)_bcOpen.add(k);else _bcOpen.delete(k);
+  const h=document.querySelector('#bc-'+k+' .bc-h'),p=document.getElementById('bcp-'+k);
+  if(h)h.setAttribute('aria-expanded',String(o));if(p)p.hidden=!o;
+}
 function renderBills(){
   const list=document.getElementById('billsList');list.innerHTML='';
+  const head=document.getElementById('billsHead');
   const _d0=_t0();
   const rec=bills.filter(b=>b.type!=='once'&&!b.metaId&&!_endedOn(b,_d0)).sort((a,b)=>{
     const da=a.type==='yearly'?100+Number(a.month||0)*31+(Number(a.day===99?31:a.day)||1):(Number(a.day===99?31:a.day)||1);
@@ -3409,18 +3494,30 @@ function renderBills(){
   const uni=bills.filter(b=>b.type==='once').sort((a,b)=>new Date(a.year,a.month,a.day)-new Date(b.year,b.month,b.day));
   const metaBills=bills.filter(b=>b.metaId&&!_endedOn(b,_d0));
   const ended=bills.filter(b=>b.type!=='once'&&!b.metaId&&_endedOn(b,_d0)).sort((a,b)=>String(b.end_date).localeCompare(String(a.end_date)));
+  const _uk=_d0.getFullYear()*12+_d0.getMonth(),_ok=x=>(x.year==null||x.month==null||isNaN(Number(x.year)*12+Number(x.month)))?_uk:Number(x.year)*12+Number(x.month),uniNow=uni.filter(b=>_ok(b)>=_uk),uniPast=uni.filter(b=>_ok(b)<_uk);
+  let A={y:_d0.getFullYear(),m:_d0.getMonth(),totalC:0,total:0,cats:[]};
+  try{A=_billCatMonth(bills,new Date());}catch(e){console.error('[bc]',e);}
+  const shown=rec.concat(uniNow),gm={};
+  shown.forEach(b=>{const k=_billCatKey(b);(gm[k]=gm[k]||[]).push(b);});
+  const sumOf=k=>{const c=A.cats.find(x=>x.k===k);return c?Number(c.sumC):0;};
+  const G=Object.keys(gm).map(k=>({k,items:gm[k],sumC:sumOf(k)})).sort((a,b)=>(Number(b.sumC)-Number(a.sumC))||String(a.k).localeCompare(String(b.k)));
+  if(head)head.innerHTML=`<div class="bc-sub">${t('bc_total')} · ${MN(A.m)} ${A.y}</div><div class="bc-total">${fmt(A.total)}</div>${shown.length?`<div class="bc-sub">${t('bc_count')(shown.length)} · ${t('bc_ncats')(G.length)}</div>`:''}`;
   if(!rec.length&&!uni.length&&!metaBills.length&&!ended.length){
-    list.innerHTML=`<div style="text-align:center;padding:2rem;color:var(--sub);font-size:13px">${t('bills_empty')}</div>`;
+    list.innerHTML=`<div class="bc-empty"><strong>${t('bc_empty_t')}</strong>${t('bc_empty_b')}</div>`;
     return;
   }
-  if(rec.length){
-    const tt=document.createElement('div');tt.className='section-label';tt.textContent=t('bills_recurring');list.appendChild(tt);
-    rec.forEach(b=>list.appendChild(makeBillRow(b)));
-  }
-  const _uk=_d0.getFullYear()*12+_d0.getMonth(),_ok=x=>(x.year==null||x.month==null||isNaN(Number(x.year)*12+Number(x.month)))?_uk:Number(x.year)*12+Number(x.month),uniNow=uni.filter(b=>_ok(b)>=_uk),uniPast=uni.filter(b=>_ok(b)<_uk);
-  if(uniNow.length){
-    const tt=document.createElement('div');tt.className='section-label';tt.textContent=t('bills_unique');list.appendChild(tt);
-    uniNow.forEach(b=>list.appendChild(makeBillRow(b)));
+  if(G.length){
+    if(!_bcOpen)_bcOpen=new Set([G[0].k]);
+    const wrap=document.createElement('div');wrap.className='bc-list';
+    G.forEach(g=>{
+      const k=g.k,o=_bcOpen.has(k),w=A.totalC>0?Math.min(100,g.sumC*100/A.totalC):0;
+      const box=document.createElement('div');box.className='bc-cat';box.id='bc-'+k;box.style.setProperty('--cc','var(--c-'+k+')');
+      box.innerHTML=`<button type="button" class="bc-h" aria-expanded="${o}" aria-controls="bcp-${k}" onclick="bcToggle('${k}')"><span class="bc-chip" aria-hidden="true"><svg class="ic"><use href="#${_BC_ICON[k]||'i-c-outros'}"/></svg></span><span class="bc-n">${esc(CATS[k].label)}</span><span class="bc-m">${t('bc_count')(g.items.length)}</span><span class="bc-v">${fmt(g.sumC/100)}</span><span class="bc-p">${g.sumC>0?_catPct(g.sumC,A.totalC):''}</span><svg class="ic bc-chev" aria-hidden="true"><use href="#i-chev"/></svg><span class="bc-bar" aria-hidden="true"><i style="width:${w.toFixed(1)}%${g.sumC>0?';min-width:3px':''}"></i></span></button><div class="bc-items" id="bcp-${k}"${o?'':' hidden'}></div>`;
+      const items=box.querySelector('.bc-items');
+      g.items.forEach(b=>items.appendChild(makeBillRow(b)));
+      wrap.appendChild(box);
+    });
+    list.appendChild(wrap);
   }
   if(uniPast.length) list.appendChild(_pastOnceSection(uniPast.slice().reverse(),makeBillRow));
   if(metaBills.length){
@@ -3465,7 +3562,7 @@ function makeBillRow(b){
   return row;
 }
 async function toggleLock(id){const b=bills.find(x=>x.id===id);if(b){b.locked=!b.locked;await saveBill(b);renderBills();}}
-async function updateBill(id,f,v){const b=bills.find(x=>x.id===id);if(!b)return;let _dA=null;if(f==='val')b.val=parseFloat(v)||0;if(f==='day'){const d=_validDay(v);if(d===null){_showToast(t('field_err_day'));renderBills();return;}if(b.type==='monthly'&&d!==Number(b.day))_dA=_billDayApply(b,d);else b.day=d;}if(f==='day2'){const s=String(v).trim(),d=s===''?null:_validDay(s);if(s!==''&&d===null){_showToast(t('field_err_day'));renderBills();return;}b.day2=d;}if(f==='dow')b.day=Number(v);const _ok=await saveBill(b);if(_dA&&_ok===false){b.day=_dA.old.day;b.day_hist=_dA.old.day_hist;renderBills();}else if(_dA&&_dA.note)_showToast(_dA.note,'#475569');if(b.type==='biweekly')renderBills();rebuild();}
+async function updateBill(id,f,v){const b=bills.find(x=>x.id===id);if(!b)return;let _dA=null;if(f==='val')b.val=parseFloat(v)||0;if(f==='day'){const d=_validDay(v);if(d===null){_showToast(t('field_err_day'));renderBills();return;}if(b.type==='monthly'&&d!==Number(b.day))_dA=_billDayApply(b,d);else b.day=d;}if(f==='day2'){const s=String(v).trim(),d=s===''?null:_validDay(s);if(s!==''&&d===null){_showToast(t('field_err_day'));renderBills();return;}b.day2=d;}if(f==='dow')b.day=Number(v);const _ok=await saveBill(b);if(_dA&&_ok===false){b.day=_dA.old.day;b.day_hist=_dA.old.day_hist;renderBills();}else if(_dA&&_dA.note)_showToast(_dA.note,'#475569');if(b.type==='biweekly'||b.type==='weekly')renderBills();rebuild();}
 // Troca do dia de conta MENSAL (edição rápida, janela do dia e Fredy): aplica _billDaySwap em b. Devolve {old, note}: old = para desfazer se o salvar falhar; note = aviso quando o dia novo só vale depois deste mês ('' se não).
 function _billDayApply(b,X){
   const old={day:b.day,day_hist:b.day_hist??null},r=_billDaySwap(b,X,new Date(),_mesBalD());
@@ -3579,7 +3676,7 @@ async function saveDayEdit(){
   }
   if(itemType==='bill'&&_was==='yearly'&&type!=='yearly'&&type!=='once'){item.month=null;item.year=null;}
   const catEl=document.getElementById('dei-cat');
-  if(catEl&&itemType==='bill') item.cat=catEl.value;
+  if(catEl&&itemType==='bill'){item.cat=catEl.value;_bcReveal(item.cat);}
   item.owner=window._editOwner||item.owner||'user';
   if(itemType==='renda'){await saveRenda(item);buildRendaList();}
   else{const _ok=await saveBill(item);if(_dA&&_ok===false){item.day=_dA.old.day;item.day_hist=_dA.old.day_hist;}else if(_dA&&_dA.note)_showToast(_dA.note,'#475569');renderBills();}
@@ -3783,6 +3880,7 @@ async function addBill(){
   bills.push(nb);
   document.getElementById('f-name').value='';document.getElementById('f-val').value='';document.getElementById('f-day').value='';if(dowEl)dowEl.value='';if(day2El)day2El.value='';if(mEl)mEl.value='';
   toggleForm('bills',false);
+  _bcReveal(nb.cat);
   renderBills();
   try{rebuild();}catch(e2){console.error('rebuild error after addBill:',e2);}
   await saveBill(nb);
@@ -4954,6 +5052,7 @@ function showTab(tabId){
   _fredyTip(tabId);
   updateBnShape(tabId);
   const _sp=document.getElementById('separeHero');if(_sp&&_sp.innerHTML.trim())_sp.style.display=tabId==='home'?'':'none';
+  const _cm=document.getElementById('catMonthCard');if(_cm&&_cm.innerHTML.trim())_cm.style.display=tabId==='home'?'':'none';
   if(tabId==='home'){
     try{buildHomeDashboard();}catch(e){console.error('[home]',e);}
   }

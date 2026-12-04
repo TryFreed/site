@@ -444,6 +444,8 @@ const TRANSLATIONS = {
     ob2_s4t_title:'Este mês ainda não fecha. Dá pra ajustar.', ob2_s4t_gap:'Faltam ~${X} por pagamento.', ob2_s4t_line:'Saber agora é o que te dá tempo.', ob2_s4t_app:'Lá dentro, a gente vê onde aliviar.',
     ob2_s4n_title:'Suas contas pedem ~${X} por semana.', ob2_s4n_add:'Adicionar renda', ob2_s4n_cta:'Ver meu plano',
     ob2_back:'Voltar', ob2_next:'Continuar', ob2_err:'Não consegui salvar. Tenta de novo?',
+    bc_total:'Total do mês', bc_count:(n)=>n===1?'1 despesa':`${n} despesas`, bc_ncats:(n)=>n===1?'1 categoria':`${n} categorias`, bc_empty_t:'Nenhuma despesa por aqui ainda.', bc_empty_b:'Quando você adicionar, eu organizo por categoria.',
+    cm_title:'Despesas do mês, por categoria', cm_month:'no mês', cm_tap:'Toque numa categoria para ver as contas.', cm_ctr:(n)=>n===1?'categoria':'categorias', cm_more:(n)=>`Mais ${n} categorias`, cm_go:(n)=>`Abrir ${n} em Despesas`, cm_go_all:'Abrir Despesas', cm_all:'Ver todas as despesas', cm_empty:'Quando houver despesas no mês, elas aparecem aqui, por categoria.',
   },
   en: {
     tab_home:'Home', tab_renda:'Income', tab_bills:'Expenses', tab_semana:'Week',
@@ -875,5 +877,7 @@ const TRANSLATIONS = {
     ob2_s4t_title:"This month doesn't add up yet. We can adjust.", ob2_s4t_gap:"You're short ~${X} per paycheck.", ob2_s4t_line:'Knowing now is what gives you time.', ob2_s4t_app:"Inside, we'll look at where to ease up.",
     ob2_s4n_title:'Your bills need ~${X} a week.', ob2_s4n_add:'Add income', ob2_s4n_cta:'See my plan',
     ob2_back:'Back', ob2_next:'Continue', ob2_err:"I couldn't save that. Try again?",
+    bc_total:'Month total', bc_count:(n)=>n===1?'1 expense':`${n} expenses`, bc_ncats:(n)=>n===1?'1 category':`${n} categories`, bc_empty_t:'No expenses here yet.', bc_empty_b:'Once you add some, I sort them by category.',
+    cm_title:'This month’s expenses, by category', cm_month:'this month', cm_tap:'Tap a category to see its expenses.', cm_ctr:(n)=>n===1?'category':'categories', cm_more:(n)=>`${n} more categories`, cm_go:(n)=>`Open ${n} in Expenses`, cm_go_all:'Open Expenses', cm_all:'See all expenses', cm_empty:'Once there are expenses this month, they show up here, by category.',
   }
 };
