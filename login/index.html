@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796409349">
+<link rel="stylesheet" href="/login/css/app.css?v=1796409631">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -930,6 +930,8 @@ window._gsTimeout = setTimeout(function(){
     </div>
     <div id="relatorioContent"></div>
   </div>
+  <!-- RESERVA -->
+  <div id="tab-reserva" class="sec rs-scope"><div id="rsRoot"></div></div>
   </main>
 </div>
 
@@ -1337,8 +1339,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796409349"></script>
-<script src="/login/js/fredy-rig.js?v=1796409349"></script>
+<script src="/login/js/i18n.js?v=1796409631"></script>
+<script src="/login/js/fredy-rig.js?v=1796409631"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -4862,6 +4864,7 @@ function buildRelatorio(){
 function rebuild(){
   _computeFullDirty=true;
   buildTopCards();buildPeriodRow();buildNotifBanner();buildWeek();buildCal();buildMetas();buildDividas();buildRelatorio();buildProfileCard();
+  try{const _rs=document.getElementById('tab-reserva');if(_rs&&_rs.classList.contains('on'))renderReserva();}catch(e){console.error('[reserva]',e);}
   const homeEl=document.getElementById('tab-home');
   if(homeEl&&homeEl.classList.contains('on')){
     try{buildHomeDashboard();}catch(e){console.error('[home]',e);}
@@ -5142,6 +5145,7 @@ function showTab(tabId){
   if(tabId==='home'){
     try{buildHomeDashboard();}catch(e){console.error('[home]',e);}
   }
+  if(tabId==='reserva'){_rsSeen();try{renderReserva();}catch(e){console.error('[reserva]',e);}}
   if(tabId==='relatorio'){
     if(typeof Chart==='undefined'){
       loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js')
@@ -5440,6 +5444,117 @@ function _resOnFocus(){_resDayCheck();_resRefresh();}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')_resOnFocus();});
 window.addEventListener('focus',_resOnFocus);
 setInterval(_resDayCheck,60000);
+// ── RESERVA: tela principal (E4a). A folha (E4b) e a pílula com números que rolam (E4c) entram depois. Textos: chaves rs_* em login/js/i18n.js ──
+const RS={sheet:null,val:'',conf:0,pend:null,drag:null,hint:true,nudged:false,ck:false,from:null,roll:null,busy:false,undo:null,fqSkip:false};
+const _RS_IC={
+  jar:'<path d="M5 4h14v4H5z"/><path d="M6 8h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9.5 14h5"/>',
+  put:'<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>',
+  out:'<path d="M12 20V9"/><path d="M7 13l5-5 5 5"/><path d="M5 4h14"/>',
+  fixi:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
+  warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+  info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5h.01"/>',
+  lr:'<path d="M9 7l-5 5 5 5"/><path d="M15 7l5 5-5 5"/><path d="M12 9v6"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'};
+function _rsSvg(k){return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${_RS_IC[k]||''}</svg>`;}
+function _rsDs(s){return fmtDateShort(new Date(String(s||'').slice(0,10)+'T00:00:00'));}
+function _rsDay(s,todayS){return s===todayS?t('rs_today'):_rsDs(s);}
+function _rsFqSkipped(){try{return !!_user&&localStorage.getItem('rs_fq_'+_user.id)==='1';}catch(e){return false;}}
+// Dados da tela. state: 'loading' | 'err' | 'unavail' (tabela ainda não existe) | 'normal'. fq = 1ª vez (Fredy pergunta o valor).
+function _rsVM(){
+  if(!_resLoaded)return {state:'loading'};
+  if(_resLoadErr&&!reservaMovs.length){const c=String((_resLoadErr&&_resLoadErr.code)||'');return {state:(c==='PGRST205'||c==='42P01')?'unavail':'err'};}
+  const todayS=_dateToStr(new Date()),r=_resResolve(reservaMovs);
+  const fromS=(typeof START!=='undefined'&&START)?_dateToStr(START):'0000-01-01',toS=(typeof END!=='undefined'&&END)?_dateToStr(END):'9999-12-31';
+  let cx={kind:'none'};try{cx=_resCaixa(computeFull().daily,todayS,fromS,toS,_mesBalD(),currentBalance);}catch(e){console.error('[reserva] caixa',e);}
+  const rows=r.rows.slice().reverse(); // mais recente primeiro
+  return {state:'normal',fq:!rows.length&&!_rsFqSkipped(),todayS,R:r.R,rawR:r.rawR,rows,cx,hasC:cx.kind!=='none',del:_resLastDeletable(reservaMovs,todayS)};
+}
+// Número com $ e centavos menores (estático; E4c troca pela versão que rola, mesma assinatura + valor antigo)
+function _rsNumH(c){const s=_resMoney(c),i=s.indexOf('$'),j=s.lastIndexOf('.');return `<span aria-hidden="true">${s.slice(0,i)}<span class="rs-cur">$</span>${s.slice(i+1,j)}<span class="rs-ct">${s.slice(j)}</span></span><span class="sr-only">${s}</span>`;}
+function _rsFit(a,b){const n=Math.max(_resMoney(a).length,_resMoney(b).length);return n>=12?'xl':n>=10?'l':'n';}
+// Barra proporcional: % do Caixa (só a parte positiva) no total Caixa + Reserva
+function _rsBarVars(cxC,rsC,hasC){const c=Math.max(0,cxC),r=Math.max(0,rsC),tt=c+r,p=hasC&&tt>0?Math.max(0,Math.min(100,c/tt*100)):0;return {p:Math.round(p*100)/100,cmin:hasC&&c>0?'14px':'0px',rmin:r>0?'14px':'0px',pl:(hasC&&c>0?52:38)+'px',pr:(r>0?52:38)+'px'};}
+// R10: bloco do Caixa
+function _rsCx(vm){
+  const cx=vm.cx;
+  if(cx.kind==='none')return {lab:t('rs_cash_today'),val:`<span class="rs-sv rs-sm rs-money">${t('rs_no_bal')}</span>`,line:`<div class="rs-cx-line"><button type="button" class="rs-lnk" onclick="_rsGoBal()">${t('rs_set_bal')}</button></div>`};
+  if(cx.kind==='old')return {lab:t('rs_cash'),val:`<span class="rs-sv rs-sm rs-money">${t('rs_cash_old')(_rsDs(cx.D),_resMoney(cx.cents))}</span>`,line:`<div class="rs-cx-line"><button type="button" class="rs-lnk" onclick="_rsGoBal()">${t('rs_upd')}</button></div>`};
+  const val=`<span class="rs-sv rs-money" id="rsVcx" data-v="${cx.cents}">${_rsNumH(cx.cents)}</span>`;
+  if(cx.kind==='today')return {lab:t('rs_cash_today'),val,line:''};
+  return {lab:t('rs_cash_exp'),val,line:`<div class="rs-cx-line">${t('rs_cash_from')(_rsDs(cx.D))}</div>`};
+}
+function _rsNeg(vm){return vm.rawR<0?`<div class="rs-flash rs-w" role="status">${_rsSvg('warn')}<span>${t('rs_neg')}</span></div>`:'';}
+function _rsActs(vm){
+  const off=vm.R<=0;
+  return `<div class="rs-acts"><button type="button" class="rs-btn" onclick="_rsOpen('guardar')">${_rsSvg('put')}${t('rs_put')}</button>`
+    +`<button type="button" class="rs-btn2"${off?' aria-disabled="true" aria-describedby="rsOutSup"':` onclick="_rsOpen('tirar')"`}>${_rsSvg('out')}${t('rs_out')}</button></div>`
+    +(off?`<p class="rs-cap" id="rsOutSup">${t('rs_zero')}</p>`:'');
+}
+function _rsNote(){return `<aside class="rs-note" aria-label="${esc(t('tab_metas'))}">${_rsSvg('info')}<div><p>${t('rs_goals_a')}</p><p>${t('rs_goals_b')}</p></div></aside>`;}
+function _rsMv(vm){
+  let h=`<section class="rs-sec" aria-labelledby="rsMvT"><h3 id="rsMvT">${t('rs_mv_title')}</h3>`;
+  if(vm.fq){
+    h+=`<div class="rs-fredy"><div class="rs-top"><div class="rs-art"><svg class="fredy" width="68" height="68" viewBox="0 0 240 240" aria-hidden="true"><use href="#fredy-think"/></svg></div><strong id="rsFqQ">${t('rs_empty_q')}</strong></div>`
+      +`<div class="rs-row"><label class="rs-fld" id="rsFqFld"><span aria-hidden="true">$</span><input id="rsFqIn" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="${esc(t('rs_empty_in'))}" aria-describedby="rsFqQ rsFqErr" onkeydown="if(event.key==='Enter'){event.preventDefault();_rsFqSave();}" oninput="_rsFqClr()"></label>`
+      +`<p class="rs-errt" id="rsFqErr" role="alert" hidden></p>`
+      +`<button type="button" class="rs-btn2" onclick="_rsFqSave()">${t('rs_empty_save')}</button><button type="button" class="rs-lnk rs-skip" onclick="_rsFqSkip()">${t('rs_skip')}</button></div></div>`
+      +`<p class="rs-cap">${t('rs_empty_h')}</p>`;
+  }else if(vm.rows.length){
+    h+='<ul class="rs-mv">';
+    vm.rows.forEach(x=>{
+      const nm=t(x.tipo==='guardar'?'rs_gave':x.tipo==='tirar'?'rs_took':'rs_fixed'),v=_resMoney(x.valor_cents),can=!!vm.del&&vm.del.id===x.id;
+      h+=`<li class="rs-mi"><span class="rs-mic">${_rsSvg(x.tipo==='guardar'?'put':x.tipo==='tirar'?'out':'fixi')}</span><span class="rs-mn">${nm}</span><span class="rs-money rs-mv-v">${v}</span><span class="rs-md">${_rsDay(x.data,vm.todayS)}</span>`
+        +(can?`<button type="button" class="rs-lnk rs-del" onclick="_rsDel('${esc(String(x.id))}')" aria-label="${esc(t('rs_del')+': '+nm+' '+v)}">${t('rs_del')}</button>`:'')+'</li>';
+    });
+    h+='</ul>'+(vm.del?'':`<p class="rs-cap">${t('rs_old')}</p>`);
+  }else h+=`<p class="rs-cap">${t('rs_empty_h')}</p>`;
+  return h+'</section>';
+}
+function renderReserva(){
+  const root=document.getElementById('rsRoot');if(!root)return;
+  const vm=_rsVM();
+  let h=`<div class="rs-wrap"><div class="rs-head"><h2 class="rs-title">${t('tab_reserva')}</h2><p class="rs-lead">${t('rs_lead')}</p></div>`;
+  if(vm.state==='loading'){root.innerHTML=h+`<div class="rs-rg" aria-hidden="true"><div class="rs-sk" style="height:250px;border-radius:28px"></div><div class="rs-sk" style="height:160px"></div></div><p class="sr-only" role="status">${t('rs_loading')}</p></div>`;return;}
+  if(vm.state!=='normal'){const un=vm.state==='unavail';root.innerHTML=h+`<div class="rs-errbox" role="alert"><span class="rs-erric">${_rsSvg('warn')}</span><strong>${t(un?'rs_unavail':'rs_err_t')}</strong>${un?'':`<p class="rs-lead">${t('rs_err_b')}</p>`}<button type="button" class="rs-btn2" onclick="_rsRetry()">${t('rs_retry')}</button></div></div>`;return;}
+  const cxC=vm.hasC?(Number(vm.cx.cents)||0):0,rsC=vm.R,bv=_rsBarVars(cxC,rsC,vm.hasC),tot=Math.max(0,cxC)+rsC,c=_rsCx(vm);
+  const lbl=t('rs_bar_lbl')(vm.hasC?_resMoney(cxC):t('rs_no_bal'),_resMoney(rsC));
+  const style=`--p:${bv.p};--cmin:${bv.cmin};--rmin:${bv.rmin};--pl:${bv.pl};--pr:${bv.pr}`;
+  h+=`<div class="rs-rg"><div class="rs-rl"><section class="rs-pair" id="rsPair" data-fit="${_rsFit(cxC,rsC)}" aria-label="${esc(t('tab_reserva'))}">`
+    +`<div class="rs-stats"><div class="rs-stat"><div class="rs-eyebrow"><i class="rs-tile rs-c"><svg class="ic" aria-hidden="true"><use href="#i-coin"/></svg></i><span>${c.lab}</span></div>${c.val}${c.line}</div>`
+    +`<div class="rs-stat rs-r"><div class="rs-eyebrow"><span>${t('rs_res')}</span><i class="rs-tile rs-r">${_rsSvg('jar')}</i></div><span class="rs-sv rs-money" id="rsVrs" data-v="${rsC}">${_rsNumH(rsC)}</span></div></div>`
+    +`<div class="rs-barw${tot<=0?' rs-none':''}${vm.hasC?'':' rs-solo'}" id="rsBarw" style="${style}"><div class="rs-bar" role="img" aria-label="${esc(lbl)}"><div class="rs-seg rs-c"></div><div class="rs-seg rs-r"></div></div>${_rsPill(vm,cxC,rsC)}</div>`
+    +`<div class="rs-capw" id="rsCapw">${vm.hasC?'':`<p class="rs-dica">${t('rs_hint_off')}</p>`}<p class="rs-bcap">${t('rs_bar_cap')}</p></div>`
+    +`${_rsNeg(vm)}${_rsActs(vm)}<div class="rs-fix"><button type="button" class="rs-lnk" onclick="_rsOpen('saldo')">${t('rs_fix')}</button></div></section></div>`
+    +`<div class="rs-rr">${_rsMv(vm)}${_rsNote()}</div></div></div>`;
+  root.innerHTML=h;
+}
+function _rsRetry(){_resLoaded=false;renderReserva();_resLoad().then(()=>{try{rebuild();}catch(e){console.error('[reserva]',e);}});}
+// "Atualizar", "Informar saldo" (e o "Atualizar saldo" da E4b): abre o menu no campo do saldo; o _saveCB de sempre grava e faz rebuild
+function _rsGoBal(){
+  try{openDrawer();const ex=document.getElementById('drCBExpand');if(ex&&!ex.classList.contains('open')&&ex.previousElementSibling)drToggle('drCBExpand',ex.previousElementSibling);}catch(e){console.error('[reserva] saldo',e);}
+  setTimeout(()=>{const i=document.getElementById('drawerCB');if(i)i.focus();},250);
+}
+function _rsFqClr(){const e=document.getElementById('rsFqErr'),f=document.getElementById('rsFqFld');if(e){e.hidden=true;e.textContent='';}if(f)f.classList.remove('rs-bad');}
+// 1ª vez: o Fredy pergunta quanto já tem; grava 1 linha 'saldo' (não mexe no caixa)
+async function _rsFqSave(){
+  if(RS.busy)return;
+  const i=document.getElementById('rsFqIn'),e=document.getElementById('rsFqErr'),f=document.getElementById('rsFqFld');
+  const k=_resCheck('saldo',i?i.value:'',0,null);
+  if(!k.ok){
+    if(!k.err){if(i)i.focus();return;}
+    if(e){e.textContent=t(k.err==='dec'?'rs_err_dec':k.err==='max'?'rs_err_max':'rs_err_num');e.hidden=false;}
+    if(f)f.classList.add('rs-bad');return;
+  }
+  RS.busy=true;
+  try{const x=await _resInsert('saldo',k.cents);if(x){try{rebuild();}catch(er){console.error('[reserva]',er);}_rsToast(t('rs_t_first')(_resMoney(k.cents)),x.id);}}
+  finally{RS.busy=false;}
+}
+function _rsFqSkip(){try{if(_user)localStorage.setItem('rs_fq_'+_user.id,'1');}catch(e){}renderReserva();const b=document.querySelector('#rsRoot .rs-btn');if(b)b.focus();}
+// ── Assinaturas que a E4b e a E4c substituem (até lá a aba não aparece no menu: E5) ──
+function _rsOpen(kind){console.info('[reserva] folha',kind,'(E4b)');} // E4b: abre a folha 'guardar'|'tirar'|'saldo' em #rsLayer
+function _rsDel(id){console.info('[reserva] apagar',id,'(E4b)');}     // E4b: confere _resLastDeletable, _resDelete, rebuild, toast rs_t_del
+function _rsToast(msg,undoId){_showToast(msg,'#166534');}            // E4b: toast com check e Desfazer (5 s) em #rsLayer
+function _rsPill(vm,cxC,rsC){return '';}                             // E4c: pílula role=slider dentro de #rsBarw (+ dica rs_hint em #rsCapw)
 // Pergunta do saldo no card Separe: quando não há saldo ou ele tem mais de 7 dias; "Agora não" esconde por 7 dias
 function _cbAskDue(){
   try{
