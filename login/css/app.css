@@ -1947,7 +1947,7 @@ body.dark{--c-moradia:#9DB4E0;--c-alimentacao:#FFB454;--c-transporte:#3DDBC0;--c
   .cm-donut,.cm-ghost{width:200px;height:200px}
   .cm-ctr b{font-size:30px}
 }
-/* RESERVA (rs-): aba Reserva, portado de design/prototipos/reserva/v3.html. E4a = tela principal; folha (E4b) e pílula (E4c) depois. */
+/* RESERVA (rs-): aba Reserva, portado de design/prototipos/reserva/v3.html. E4a = tela principal; pílula (E4b) e folha (E4c) depois. */
 .rs-scope{--rs-sl-c:#2F5BFF;--rs-sl-r:#060B1F;--rs-sl-r-ic:#FFFFFF;--rs-well:#E3EBF7;--rs-well-in:inset 0 2px 4px rgba(6,11,31,.12);--rs-row:#DAE4F3;--rs-track:#E3EBF7;--rs-field:#6C7F9E;--rs-warn:#92400E;--rs-warn-bg:#FEF3C7;--rs-err:#B91C1C;--rs-err-bg:#FEE2E2;--rs-ok:#166534;--rs-pill-bg:#FFFFFF;--rs-pill-bd:#6C7F9E;--rs-pill-sh:0 8px 18px -4px rgba(6,11,31,.35),0 1px 3px rgba(6,11,31,.2);--rs-glass-s:rgba(255,255,255,.82);--rs-scrim:rgba(6,11,31,.45);font-family:var(--font);color:var(--text)}
 body.dark .rs-scope{--rs-sl-c:#2A57FF;--rs-sl-r:#21D4FF;--rs-sl-r-ic:#060B1F;--rs-well:#060B1F;--rs-well-in:inset 0 2px 5px rgba(0,0,0,.55);--rs-row:rgba(255,255,255,.09);--rs-track:#1A2E57;--rs-field:#7C91B8;--rs-warn:#FBBF24;--rs-warn-bg:#3A2E0B;--rs-err:#FF8A8A;--rs-err-bg:#4A1D26;--rs-ok:#4ADE80;--rs-pill-bg:#12244A;--rs-pill-bd:#A9BAD7;--rs-pill-sh:0 8px 18px -4px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.06);--rs-glass-s:rgba(11,27,59,.8);--rs-scrim:rgba(0,0,0,.6)}
 .rs-scope :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
@@ -2059,3 +2059,39 @@ body.dark .rs-scope{--rs-sl-c:#2A57FF;--rs-sl-r:#21D4FF;--rs-sl-r-ic:#060B1F;--r
   .rs-rr{position:sticky;top:8px}
 }
 @media (prefers-reduced-motion:reduce){.rs-scope *,.rs-scope *::before,.rs-scope *::after{transition:none!important;animation:none!important}}
+/* RESERVA E4b: pílula, chip do arrasto e números que rolam (v3.html linhas 83-94 e 119-139) */
+.rs-dg{display:inline-block;position:relative;clip-path:inset(-.05em -.02em)}
+.rs-dg .rs-o{position:absolute;left:0;top:0}
+.rs-dg.rs-u .rs-o{animation:rsOu .26s cubic-bezier(.2,.8,.2,1) forwards}
+.rs-dg.rs-u .rs-n{display:inline-block;animation:rsNu .26s cubic-bezier(.2,.8,.2,1) both}
+.rs-dg.rs-d .rs-o{animation:rsOd .26s cubic-bezier(.2,.8,.2,1) forwards}
+.rs-dg.rs-d .rs-n{display:inline-block;animation:rsNd .26s cubic-bezier(.2,.8,.2,1) both}
+.rs-live .rs-dg .rs-o,.rs-live .rs-dg .rs-n{animation-duration:.16s}
+@keyframes rsOu{to{transform:translateY(-100%);opacity:0}}
+@keyframes rsNu{from{transform:translateY(100%);opacity:0}}
+@keyframes rsOd{to{transform:translateY(100%);opacity:0}}
+@keyframes rsNd{from{transform:translateY(-100%);opacity:0}}
+.rs-barw.rs-drag .rs-seg.rs-c,.rs-barw.rs-drag .rs-pill{transition:none}
+.rs-pill{position:absolute;top:0;height:44px;width:76px;left:clamp(var(--pl),calc(var(--p)*1%),calc(100% - var(--pr)));transform:translateX(-50%);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab;transition:left .28s cubic-bezier(.2,.8,.2,1);z-index:2;-webkit-tap-highlight-color:transparent}
+.rs-barw.rs-drag .rs-pill{cursor:grabbing}
+.rs-pi{width:100%;height:100%;border-radius:999px;background:var(--rs-pill-bg);border:1.5px solid var(--rs-pill-bd);box-shadow:var(--rs-pill-sh);display:grid;place-items:center;color:var(--text);transition:transform .2s cubic-bezier(.2,.8,.2,1),background .2s,color .2s}
+.rs-pi .ic{width:26px;height:26px;stroke-width:2.2;vertical-align:0}
+.rs-pill:hover .rs-pi{transform:scale(1.04)}
+.rs-barw.rs-drag .rs-pi{transform:scale(1.07);background:var(--action);border-color:var(--action);color:#fff}
+.rs-scope .rs-pill:focus-visible{outline:none}
+.rs-pill:focus-visible .rs-pi{outline:3px solid var(--accent);outline-offset:3px}
+.rs-barw.rs-drag .rs-pill:focus-visible .rs-pi{outline:none}
+.rs-pill.rs-nudge .rs-pi{animation:rsNudge 1.1s .5s cubic-bezier(.3,.7,.3,1) 1 both}
+@keyframes rsNudge{0%,100%{transform:none}30%{transform:translateX(-9px)}65%{transform:translateX(7px)}}
+.rs-pill.rs-edge .rs-pi{transform:translateX(4px)}
+.rs-barw.rs-drag .rs-pill.rs-edge .rs-pi{transform:translateX(4px) scale(1.07)}
+.rs-pill.rs-ck .rs-pi{background:var(--rs-ok);border-color:var(--rs-ok);color:#fff}
+body.dark .rs-scope .rs-pill.rs-ck .rs-pi{color:#060B1F}
+.rs-pill.rs-ck .rs-pi .ic path{stroke-dasharray:26;animation:rsCk .32s ease-out both}
+@keyframes rsCk{from{stroke-dashoffset:26}to{stroke-dashoffset:0}}
+.rs-chip{position:absolute;top:50px;left:0;transform:translateX(-50%);background:var(--text);color:var(--bg);border-radius:999px;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;padding:7px 14px;white-space:nowrap;pointer-events:none;box-shadow:0 8px 18px -6px rgba(6,11,31,.4);z-index:3;animation:rsChipIn .18s ease-out}
+.rs-chip[hidden]{display:none}
+@keyframes rsChipIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.rs-pair.rs-live .rs-capw{opacity:0}
+@media (min-width:1101px){.rs-pill{height:52px;width:84px}.rs-chip{top:58px}}
+@media (prefers-reduced-motion:reduce){.rs-dg .rs-o{display:none}}

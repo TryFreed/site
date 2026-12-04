@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796409631">
+<link rel="stylesheet" href="/login/css/app.css?v=1796411219">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1339,8 +1339,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796409631"></script>
-<script src="/login/js/fredy-rig.js?v=1796409631"></script>
+<script src="/login/js/i18n.js?v=1796411219"></script>
+<script src="/login/js/fredy-rig.js?v=1796411219"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -2585,6 +2585,10 @@ function _resLastDeletable(rows,todayS){const L=_resResolve(rows).rows,x=L[L.len
 function _resOnDay(rows,dayS){return _resResolve(rows).rows.filter(x=>x.data===dayS&&x.tipo!=='saldo').map(x=>({tipo:x.tipo,cents:x.valor_cents}));}
 // Dinheiro da Reserva: sempre $1,234.56 (2 casas, como o protótipo aprovado)
 function _resMoney(c){const n=Math.round(Number(c)||0),a=Math.abs(n)/100;return (n<0?'-':'')+'$'+a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+// Pílula (E4b): passo do arrasto em centavos (total < $400 = $5; < $2,000 = $10; senão $50)
+function _resStep(totC){return totC<40000?500:totC<200000?1000:5000;}
+// Valor do arrasto em centavos: >0 = Guardar, <0 = Tirar. Arredonda ao passo, igual nos dois sentidos. Perto da ponta (meio passo, ou metade do limite se o limite for menor que um passo) vira a ponta, com centavos exatos. Guardar até o caixa (>=0); Tirar até a reserva (R5). Nunca devolve -0.
+function _resDragPend(rawC,caixaC,Rc){const raw=Number(rawC)||0,mx=Math.max(0,Math.round(Number(caixaC)||0)),mn=-Math.max(0,Math.round(Number(Rc)||0)),st=_resStep(mx-mn);let v=Math.sign(raw)*Math.round(Math.abs(raw)/st)*st;if(raw>0&&raw>=mx-Math.min(st,mx)/2)v=mx;else if(raw<0&&raw<=mn+Math.min(st,-mn)/2)v=mn;v=Math.max(mn,Math.min(mx,v));return v===0?0:v;}
 // RESERVA-PURE-END
 
 function computeFull(){
@@ -5444,7 +5448,7 @@ function _resOnFocus(){_resDayCheck();_resRefresh();}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')_resOnFocus();});
 window.addEventListener('focus',_resOnFocus);
 setInterval(_resDayCheck,60000);
-// ── RESERVA: tela principal (E4a). A folha (E4b) e a pílula com números que rolam (E4c) entram depois. Textos: chaves rs_* em login/js/i18n.js ──
+// ── RESERVA: tela principal (E4a). A pílula com números que rolam (E4b) e a folha (E4c) entram depois. Textos: chaves rs_* em login/js/i18n.js ──
 const RS={sheet:null,val:'',conf:0,pend:null,drag:null,hint:true,nudged:false,ck:false,from:null,roll:null,busy:false,undo:null,fqSkip:false};
 const _RS_IC={
   jar:'<path d="M5 4h14v4H5z"/><path d="M6 8h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9.5 14h5"/>',
@@ -5469,8 +5473,20 @@ function _rsVM(){
   const rows=r.rows.slice().reverse(); // mais recente primeiro
   return {state:'normal',fq:!rows.length&&!_rsFqSkipped(),todayS,R:r.R,rawR:r.rawR,rows,cx,hasC:cx.kind!=='none',del:_resLastDeletable(reservaMovs,todayS)};
 }
-// Número com $ e centavos menores (estático; E4c troca pela versão que rola, mesma assinatura + valor antigo)
-function _rsNumH(c){const s=_resMoney(c),i=s.indexOf('$'),j=s.lastIndexOf('.');return `<span aria-hidden="true">${s.slice(0,i)}<span class="rs-cur">$</span>${s.slice(i+1,j)}<span class="rs-ct">${s.slice(j)}</span></span><span class="sr-only">${s}</span>`;}
+// Número com $ e centavos menores; com 'old', os dígitos que mudaram rolam no sentido da mudança (E4b). Movimento reduzido: sem rolar.
+function _rsReduced(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}}
+function _rsNumH(c,old){
+  const s=_resMoney(c),f=(old===undefined||old===null||!isFinite(old)||Math.round(old)===Math.round(c)||_rsReduced())?null:_resMoney(old),up=f!==null&&old<c;
+  let o='',ct=false;
+  for(let j=0;j<s.length;j++){
+    const ch=s[j];let cls=ch==='$'?'rs-cur':'';if(ch==='.')ct=true;if(ct)cls='rs-ct';
+    if(f&&/\d/.test(ch)){const oc=f[f.length-(s.length-j)];if(oc!==ch){o+=`<span class="rs-dg${cls?' '+cls:''} ${up?'rs-u':'rs-d'}"><span class="rs-o">${/\d/.test(oc||'')?oc:''}</span><span class="rs-n">${ch}</span></span>`;continue;}}
+    o+=cls?`<span class="${cls}">${ch}</span>`:ch;
+  }
+  return `<span aria-hidden="true">${o}</span><span class="sr-only">${s}</span>`;
+}
+function _rsSetNum(el,c){if(!el)return;const o=Number(el.dataset.v);el.innerHTML=_rsNumH(c,isFinite(o)?o:undefined);el.dataset.v=String(c);}
+function _rsRoll(key,now){const o=RS.roll?RS.roll[key]:undefined;return (o!=null&&isFinite(o)&&Math.round(o)!==Math.round(now))?o:undefined;}
 function _rsFit(a,b){const n=Math.max(_resMoney(a).length,_resMoney(b).length);return n>=12?'xl':n>=10?'l':'n';}
 // Barra proporcional: % do Caixa (só a parte positiva) no total Caixa + Reserva
 function _rsBarVars(cxC,rsC,hasC){const c=Math.max(0,cxC),r=Math.max(0,rsC),tt=c+r,p=hasC&&tt>0?Math.max(0,Math.min(100,c/tt*100)):0;return {p:Math.round(p*100)/100,cmin:hasC&&c>0?'14px':'0px',rmin:r>0?'14px':'0px',pl:(hasC&&c>0?52:38)+'px',pr:(r>0?52:38)+'px'};}
@@ -5479,7 +5495,7 @@ function _rsCx(vm){
   const cx=vm.cx;
   if(cx.kind==='none')return {lab:t('rs_cash_today'),val:`<span class="rs-sv rs-sm rs-money">${t('rs_no_bal')}</span>`,line:`<div class="rs-cx-line"><button type="button" class="rs-lnk" onclick="_rsGoBal()">${t('rs_set_bal')}</button></div>`};
   if(cx.kind==='old')return {lab:t('rs_cash'),val:`<span class="rs-sv rs-sm rs-money">${t('rs_cash_old')(_rsDs(cx.D),_resMoney(cx.cents))}</span>`,line:`<div class="rs-cx-line"><button type="button" class="rs-lnk" onclick="_rsGoBal()">${t('rs_upd')}</button></div>`};
-  const val=`<span class="rs-sv rs-money" id="rsVcx" data-v="${cx.cents}">${_rsNumH(cx.cents)}</span>`;
+  const val=`<span class="rs-sv rs-money" id="rsVcx" data-v="${cx.cents}">${_rsNumH(cx.cents,_rsRoll('cx',cx.cents))}</span>`;
   if(cx.kind==='today')return {lab:t('rs_cash_today'),val,line:''};
   return {lab:t('rs_cash_exp'),val,line:`<div class="rs-cx-line">${t('rs_cash_from')(_rsDs(cx.D))}</div>`};
 }
@@ -5512,6 +5528,7 @@ function _rsMv(vm){
 }
 function renderReserva(){
   const root=document.getElementById('rsRoot');if(!root)return;
+  RS.drag=null;RS.pend=null;RS.ctx=null;RS.edge=false; // E4b: redesenhar cancela arrasto ou valor pendente da pílula
   const vm=_rsVM();
   let h=`<div class="rs-wrap"><div class="rs-head"><h2 class="rs-title">${t('tab_reserva')}</h2><p class="rs-lead">${t('rs_lead')}</p></div>`;
   if(vm.state==='loading'){root.innerHTML=h+`<div class="rs-rg" aria-hidden="true"><div class="rs-sk" style="height:250px;border-radius:28px"></div><div class="rs-sk" style="height:160px"></div></div><p class="sr-only" role="status">${t('rs_loading')}</p></div>`;return;}
@@ -5521,12 +5538,12 @@ function renderReserva(){
   const style=`--p:${bv.p};--cmin:${bv.cmin};--rmin:${bv.rmin};--pl:${bv.pl};--pr:${bv.pr}`;
   h+=`<div class="rs-rg"><div class="rs-rl"><section class="rs-pair" id="rsPair" data-fit="${_rsFit(cxC,rsC)}" aria-label="${esc(t('tab_reserva'))}">`
     +`<div class="rs-stats"><div class="rs-stat"><div class="rs-eyebrow"><i class="rs-tile rs-c"><svg class="ic" aria-hidden="true"><use href="#i-coin"/></svg></i><span>${c.lab}</span></div>${c.val}${c.line}</div>`
-    +`<div class="rs-stat rs-r"><div class="rs-eyebrow"><span>${t('rs_res')}</span><i class="rs-tile rs-r">${_rsSvg('jar')}</i></div><span class="rs-sv rs-money" id="rsVrs" data-v="${rsC}">${_rsNumH(rsC)}</span></div></div>`
+    +`<div class="rs-stat rs-r"><div class="rs-eyebrow"><span>${t('rs_res')}</span><i class="rs-tile rs-r">${_rsSvg('jar')}</i></div><span class="rs-sv rs-money" id="rsVrs" data-v="${rsC}">${_rsNumH(rsC,_rsRoll('rs',rsC))}</span></div></div>`
     +`<div class="rs-barw${tot<=0?' rs-none':''}${vm.hasC?'':' rs-solo'}" id="rsBarw" style="${style}"><div class="rs-bar" role="img" aria-label="${esc(lbl)}"><div class="rs-seg rs-c"></div><div class="rs-seg rs-r"></div></div>${_rsPill(vm,cxC,rsC)}</div>`
-    +`<div class="rs-capw" id="rsCapw">${vm.hasC?'':`<p class="rs-dica">${t('rs_hint_off')}</p>`}<p class="rs-bcap">${t('rs_bar_cap')}</p></div>`
+    +`<div class="rs-capw" id="rsCapw">${_rsHintH(vm,cxC,rsC)}<p class="rs-bcap">${t('rs_bar_cap')}</p></div>`
     +`${_rsNeg(vm)}${_rsActs(vm)}<div class="rs-fix"><button type="button" class="rs-lnk" onclick="_rsOpen('saldo')">${t('rs_fix')}</button></div></section></div>`
     +`<div class="rs-rr">${_rsMv(vm)}${_rsNote()}</div></div></div>`;
-  root.innerHTML=h;
+  root.innerHTML=h;_rsAnim();
 }
 function _rsRetry(){_resLoaded=false;renderReserva();_resLoad().then(()=>{try{rebuild();}catch(e){console.error('[reserva]',e);}});}
 // "Atualizar", "Informar saldo" (e o "Atualizar saldo" da E4b): abre o menu no campo do saldo; o _saveCB de sempre grava e faz rebuild
@@ -5554,7 +5571,105 @@ function _rsFqSkip(){try{if(_user)localStorage.setItem('rs_fq_'+_user.id,'1');}c
 function _rsOpen(kind){console.info('[reserva] folha',kind,'(E4b)');} // E4b: abre a folha 'guardar'|'tirar'|'saldo' em #rsLayer
 function _rsDel(id){console.info('[reserva] apagar',id,'(E4b)');}     // E4b: confere _resLastDeletable, _resDelete, rebuild, toast rs_t_del
 function _rsToast(msg,undoId){_showToast(msg,'#166534');}            // E4b: toast com check e Desfazer (5 s) em #rsLayer
-function _rsPill(vm,cxC,rsC){return '';}                             // E4c: pílula role=slider dentro de #rsBarw (+ dica rs_hint em #rsCapw)
+// ── RESERVA: pílula da barra (E4b). Só a pílula captura o toque (touch-action:none nela); ouvintes presos ao próprio #rsHandle. ──
+// Esquerda = em direção ao Caixa = Guardar; direita = em direção à Reserva = Tirar. RS.pend em centavos: >0 Guardar, <0 Tirar.
+function _rsCanDrag(vm,cxC,rsC){return !!vm&&vm.state==='normal'&&(vm.cx.kind==='today'||vm.cx.kind==='exp')&&(Math.max(0,cxC)+rsC)>0;}
+// outC: um Tirar feito agora mexe no Caixa? (R7: set_at nulo e data = D não mexe). O Guardar sempre mexe quando a pílula existe (idade 0 a 2).
+function _rsCtxNow(){
+  const vm=_rsVM();if(vm.state!=='normal')return null;
+  const cx=vm.hasC?(Number(vm.cx.cents)||0):0,rs=vm.R,can=_rsCanDrag(vm,cx,rs);
+  const fromS=(typeof START!=='undefined'&&START)?_dateToStr(START):'0000-01-01',toS=(typeof END!=='undefined'&&END)?_dateToStr(END):'9999-12-31';
+  const outC=can&&_resWouldCount('tirar',vm.cx.D,currentBalanceSetAt,vm.todayS,fromS,toS);
+  return {cx,rs,tot:Math.max(0,cx)+rs,can,outC};
+}
+// Texto do leitor de tela. Com valor pendente começa pelo verbo: "Guardar $10.00. Caixa $1,190.00, Reserva $310.00"
+function _rsVt(cx,rs,p,none){return (p?t(p>0?'rs_chip_put':'rs_chip_out')(_resMoney(Math.abs(p)))+'. ':'')+t('rs_vtext')(_resMoney(cx),_resMoney(rs))+(none?'. '+t('rs_nothing'):'');}
+// Dica: "Arraste..." enquanto a pílula existe e ninguém mexeu; rs_hint_off quando não há Caixa em número (sem saldo, ou saldo de 3 a 30 dias)
+function _rsHintH(vm,cxC,rsC){if(_rsCanDrag(vm,cxC,rsC))return RS.hint?`<p class="rs-dica" id="rsDica">${_rsSvg('lr')}${t('rs_hint')}</p>`:'';return (vm.cx.kind==='none'||vm.cx.kind==='old')?`<p class="rs-dica">${t('rs_hint_off')}</p>`:'';}
+function _rsHideHint(){RS.hint=false;const d=document.getElementById('rsDica');if(d)d.remove();}
+function _rsPill(vm,cxC,rsC){
+  if(!_rsCanDrag(vm,cxC,rsC))return '';
+  const tot=Math.max(0,cxC)+rsC,nud=RS.hint&&!RS.nudged&&!_rsReduced();if(nud)RS.nudged=true;
+  return `<div class="rs-pill${nud?' rs-nudge':''}${RS.ck?' rs-ck':''}" id="rsHandle" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="${esc(t('rs_slider_lbl'))}" aria-describedby="rsSlDesc" aria-valuemin="0" aria-valuemax="${(tot/100).toFixed(2)}" aria-valuenow="${(Math.max(0,cxC)/100).toFixed(2)}" aria-valuetext="${esc(_rsVt(cxC,rsC,0,rsC<=0))}"`
+    +` onpointerdown="_rsPd(event)" onpointermove="_rsPm(event)" onpointerup="_rsPu(event)" onpointercancel="_rsPc(event)" onlostpointercapture="_rsPc(event)" onclick="_rsClk(event)" onkeydown="_rsKd(event)" onblur="_rsBlur()">`
+    +`<span class="rs-pi">${_rsSvg(RS.ck?'check':'lr')}</span></div><span class="sr-only" id="rsSlDesc">${t('rs_slider_desc')}</span><div class="rs-chip" id="rsChip" aria-hidden="true" hidden></div>`;
+}
+// Mostra o valor pendente: barra, números, aria e chip "Guardar $X" / "Tirar $X". Tirar que não conta no caixa (R7) não mexe no número do Caixa.
+function _rsLive(){
+  const c=RS.ctx,b=document.getElementById('rsBarw'),h=document.getElementById('rsHandle');if(!c||!b||!h)return;
+  const p=RS.pend||0,cx=(p>0||c.outC)?c.cx-p:c.cx,rs=c.rs+p,bv=_rsBarVars(cx,rs,true);
+  b.style.setProperty('--p',bv.p);b.style.setProperty('--cmin',bv.cmin);b.style.setProperty('--rmin',bv.rmin);b.style.setProperty('--pl',bv.pl);b.style.setProperty('--pr',bv.pr);
+  _rsSetNum(document.getElementById('rsVcx'),cx);_rsSetNum(document.getElementById('rsVrs'),rs);
+  h.setAttribute('aria-valuenow',(Math.max(0,cx)/100).toFixed(2));h.setAttribute('aria-valuetext',_rsVt(cx,rs,p,c.rs<=0));
+  h.classList.toggle('rs-edge',!!RS.edge);
+  const pr=document.getElementById('rsPair');if(pr)pr.classList.toggle('rs-live',!!p||!!(RS.drag&&RS.drag.active));
+  const ch=document.getElementById('rsChip');if(!ch)return;
+  if(!p){ch.hidden=true;return;}
+  ch.textContent=t(p>0?'rs_chip_put':'rs_chip_out')(_resMoney(Math.abs(p)));ch.hidden=false;
+  const W=b.clientWidth,pc=Math.max(parseFloat(bv.pl),Math.min(W-parseFloat(bv.pr),bv.p/100*W)),cw=ch.offsetWidth;
+  ch.style.left=Math.max(cw/2,Math.min(W-cw/2,pc))+'px';
+}
+function _rsSetPend(raw){const c=RS.ctx;if(!c)return;const v=_resDragPend(raw,c.cx,c.rs);RS.pend=v||null;_rsLive();}
+// Soltar / Enter / duplo toque do leitor de tela: volta a barra (com transição) e abre a folha com tipo e valor
+function _rsEndPend(){const p=RS.pend;RS.pend=null;RS.edge=false;_rsLive();RS.ctx=null;if(p)_rsOpen(p>0?'guardar':'tirar',Math.abs(p));}
+function _rsCancel(){
+  const d=RS.drag,h=document.getElementById('rsHandle'),b=document.getElementById('rsBarw');RS.drag=null;
+  if(d&&h){try{if(h.hasPointerCapture&&h.hasPointerCapture(d.id))h.releasePointerCapture(d.id);}catch(e){}}
+  if(b)b.classList.remove('rs-drag');RS.pend=null;RS.edge=false;_rsLive();RS.ctx=null;
+}
+function _rsPd(e){
+  if(RS.drag||e.isPrimary===false)return; // segundo dedo não troca o arrasto em curso
+  if(e.button!==0||RS.sheet||RS.busy)return;
+  const c=_rsCtxNow(),h=e.currentTarget,b=document.getElementById('rsBarw');if(!c||!c.can||!h||!b)return;
+  RS.ctx=c;e.preventDefault();try{h.setPointerCapture(e.pointerId);}catch(er){}
+  h.classList.remove('rs-nudge');
+  RS.drag={id:e.pointerId,x0:e.clientX,active:false,base:RS.pend||0,k:c.tot/Math.max(1,b.getBoundingClientRect().width)};
+  try{h.focus({preventScroll:true});}catch(er){}
+}
+function _rsPm(e){
+  const d=RS.drag;if(!d||e.pointerId!==d.id||!RS.ctx)return;
+  let dx=e.clientX-d.x0;
+  if(!d.active){if(Math.abs(dx)<8)return;d.active=true;d.x0+=Math.sign(dx)*8;dx=e.clientX-d.x0;const b=document.getElementById('rsBarw');if(b)b.classList.add('rs-drag');_rsHideHint();}
+  e.preventDefault();const raw=d.base-dx*d.k;RS.edge=raw<0&&RS.ctx.rs<=0;_rsSetPend(raw);
+}
+function _rsPu(e){
+  const d=RS.drag;if(!d||e.pointerId!==d.id)return;RS.drag=null;
+  const b=document.getElementById('rsBarw');if(b)b.classList.remove('rs-drag');
+  if(d.active)_rsEndPend();
+}
+function _rsPc(e){const d=RS.drag;if(!d||e.pointerId!==d.id)return;_rsCancel();}
+// Duplo toque do VoiceOver (vira click) com valor pendente abre a folha. Depois de um arrasto normal o valor já foi zerado no pointerup: não faz nada.
+function _rsClk(e){if(RS.drag||RS.sheet||RS.busy)return;if(RS.pend){_rsHideHint();_rsEndPend();}}
+// Teclado (padrão ARIA do slider; o valor = Caixa): Esquerda/Baixo guarda 1 passo, Direita/Cima tira 1 passo; PageDown guarda 5, PageUp tira 5; Home guarda tudo do caixa; End tira tudo da reserva; Enter/Espaço abre a folha (segurar não repete); Esc cancela
+function _rsKd(e){
+  const c=RS.ctx||(RS.ctx=_rsCtxNow());if(!c||!c.can)return;
+  const st=_resStep(c.tot),cur=RS.pend||0;let n=null;
+  switch(e.key){
+    case 'ArrowLeft':case 'ArrowDown':n=cur+st;break;
+    case 'ArrowRight':case 'ArrowUp':n=cur-st;break;
+    case 'PageDown':n=cur+st*5;break;
+    case 'PageUp':n=cur-st*5;break;
+    case 'Home':n=Math.max(0,c.cx);break;
+    case 'End':n=-c.rs;break;
+    case 'Enter':case ' ':e.preventDefault();if(e.repeat)return;_rsHideHint();_rsEndPend();return;
+    case 'Escape':if(RS.pend||RS.drag||RS.edge){e.preventDefault();e.stopPropagation();_rsCancel();}return;
+    default:return;
+  }
+  e.preventDefault();_rsHideHint();RS.edge=n<0&&c.rs<=0;_rsSetPend(n);
+}
+function _rsBlur(){if(!RS.drag&&(RS.pend||RS.edge))_rsCancel();}
+// Depois de gravar ou apagar (E4c): guarda a posição e os números de antes para a barra deslizar e os dígitos rolarem; a pílula mostra o check por 1,3 s
+function _rsSnap(){const b=document.getElementById('rsBarw'),x=document.getElementById('rsVcx'),r=document.getElementById('rsVrs');const p=b?parseFloat(b.style.getPropertyValue('--p')):NaN;return {p:isFinite(p)?p:null,cx:x?Number(x.dataset.v):null,rs:r?Number(r.dataset.v):null};}
+function _rsAfterCommit(s){
+  RS.from=s&&s.p!=null?s.p:null;RS.roll=s?{cx:s.cx,rs:s.rs}:null;RS.ck=true;
+  clearTimeout(RS.ckT);RS.ckT=setTimeout(()=>{RS.ck=false;const h=document.getElementById('rsHandle');if(h){h.classList.remove('rs-ck');const pi=h.querySelector('.rs-pi');if(pi)pi.innerHTML=_rsSvg('lr');}},1300);
+}
+function _rsAnim(){
+  const b=document.getElementById('rsBarw'),from=RS.from;RS.from=null;RS.roll=null;
+  if(from==null||!b||_rsReduced())return;
+  const fin=b.style.getPropertyValue('--p');if(Math.abs(from-parseFloat(fin))<=.01)return;
+  b.style.setProperty('--p',from);void b.offsetWidth;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(b.isConnected)b.style.setProperty('--p',fin);}));
+}
 // Pergunta do saldo no card Separe: quando não há saldo ou ele tem mais de 7 dias; "Agora não" esconde por 7 dias
 function _cbAskDue(){
   try{
