@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796397738">
+<link rel="stylesheet" href="/login/css/app.css?v=1796398723">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1314,8 +1314,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796397738"></script>
-<script src="/login/js/fredy-rig.js?v=1796397738"></script>
+<script src="/login/js/i18n.js?v=1796398723"></script>
+<script src="/login/js/fredy-rig.js?v=1796398723"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -7723,13 +7723,18 @@ function getBillsDueOnDay(year,month,day){
   const date=new Date(year,month,day);
   return bills.filter(b=>!b.metaId&&_billHit(b,date)); // E4: mesma regra do Calendário (dia 31 -> último dia, pausa, início, fim)
 }
-async function payBillOnDay(billId,year,month,day){
+// Conta que já venceu: antes de marcar, pergunta "Paguei no dia N" (sai no vencimento: nenhum número muda) ou "Paguei hoje" (sai hoje). when: 'due' | 'today'.
+let _calPayAsk=null;
+async function payBillOnDay(billId,year,month,day,when){
   const b=bills.find(x=>x.id===billId);
   if(!b) return;
+  const _t0=new Date();_t0.setHours(0,0,0,0);const _due=new Date(year,month,day);
+  if(!when&&_due<_t0&&_calDayOpen){_calPayAsk={id:billId,year,month,day};renderCalDayPanel(_calDayOpen.year,_calDayOpen.month,_calDayOpen.day);return;}
+  _calPayAsk=null;
   if(!b.pagamentos) b.pagamentos=[];
   const prevPag=b.pagamentos.slice();
   b.pagamentos=b.pagamentos.filter(p=>!(p.year===year&&p.month===month&&p.day===day));
-  b.pagamentos.push({year,month,day,paid:true,paid_date:new Date().toISOString()});
+  b.pagamentos.push({year,month,day,paid:true,paid_date:(when==='due'?_due:new Date()).toISOString()});
   if(!await saveBill(b)){b.pagamentos=prevPag;_showToast(t('err_save_failed'));}else fredyEvent('paid');
   if(_calDayOpen) renderCalDayPanel(_calDayOpen.year,_calDayOpen.month,_calDayOpen.day);
   rebuild(); // E4: marca de pago muda o saldo previsto (computeFull) e a Home
@@ -7774,7 +7779,7 @@ function lateNo(key){
 }
 let _calDayOpen=null;
 function openCalDayPanel(year,month,day){
-  _calDayOpen={year,month,day};
+  _calDayOpen={year,month,day};_calPayAsk=null;
   const mn=t('months_short');
   document.getElementById('calDayPanelTitle').textContent=`${day} ${mn[month]}`;
   renderCalDayPanel(year,month,day);
@@ -7785,7 +7790,7 @@ function openCalDayPanel(year,month,day){
 function closeCalDayPanel(){
   document.getElementById('calDayOverlay').classList.remove('open');
   const _cp=document.getElementById('calDayPanel');_cp.classList.remove('open');_cp.setAttribute('inert','');
-  _calDayOpen=null;
+  _calDayOpen=null;_calPayAsk=null;
   _dlgOut('calDayPanel');
 }
 function renderCalDayPanel(year,month,day){
@@ -7828,7 +7833,8 @@ function renderCalDayPanel(year,month,day){
     if(paid){icon='✓';iconColor='var(--green)';statusText=`${t('cal_paid_on')} ${paidDateStr}`;}
     else if(_mesIsLate(b,dateD,today,_lateLo,_balD,_lateLo60)){icon='<svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>';iconColor='var(--amber)';statusText=t('cal_overdue');}
     else{icon='○';iconColor='var(--sub)';statusText='';}
-    return `<div class="cal-pay-row">
+    const ask=!paid&&_calPayAsk&&_calPayAsk.id===b.id&&_calPayAsk.year===year&&_calPayAsk.month===month&&_calPayAsk.day===day;
+    return `<div class="cal-pay-row"${ask?' style="flex-wrap:wrap"':''}>
       <div class="cal-pay-left">
         <span class="cal-pay-icon" style="color:${iconColor}">${icon}</span>
         <div>
@@ -7838,8 +7844,9 @@ function renderCalDayPanel(year,month,day){
       </div>
       <div class="cal-pay-right">
         <span style="font-size:12px;font-weight:500;color:var(--red)">${fmt(-b.val)}</span>
-        <button class="cal-mark-btn${paid?' paid':''}" onclick="${paid?`unPayBillOnDay('${b.id}',${year},${month},${day})`:`payBillOnDay('${b.id}',${year},${month},${day})`}">${paid?t('cal_undo_pay'):t('cal_mark_paid')}</button>
+        ${ask?'':`<button class="cal-mark-btn${paid?' paid':''}" onclick="${paid?`unPayBillOnDay('${b.id}',${year},${month},${day})`:`payBillOnDay('${b.id}',${year},${month},${day})`}">${paid?t('cal_undo_pay'):t('cal_mark_paid')}</button>`}
       </div>
+      ${ask?`<div style="flex-basis:100%;display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="cal-mark-btn" onclick="payBillOnDay('${b.id}',${year},${month},${day},'due')">${t('cal_paid_due')(day)}</button><button class="cal-mark-btn" onclick="payBillOnDay('${b.id}',${year},${month},${day},'today')">${t('cal_paid_today')}</button></div>`:''}
     </div>`;
   }).join('');
   const metaHtml=metaBillsDue.map(b=>{
