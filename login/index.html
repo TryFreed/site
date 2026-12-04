@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796397251">
+<link rel="stylesheet" href="/login/css/app.css?v=1796397738">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1314,8 +1314,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796397251"></script>
-<script src="/login/js/fredy-rig.js?v=1796397251"></script>
+<script src="/login/js/i18n.js?v=1796397738"></script>
+<script src="/login/js/fredy-rig.js?v=1796397738"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -8735,16 +8735,57 @@ function _aiRenderPreviewBar(){
   });
   bar.classList.toggle('show', _aiImgList.length > 0);
 }
+// Anexos do Fredy (04/12/2026): a função recusa imagem fora de JPEG/PNG/GIF/WEBP ou acima de ~5 MB em base64.
+const AI_IMG_MAX_BYTES = 25 * 1024 * 1024;  // foto original
+const AI_SHEET_MAX_BYTES = 2 * 1024 * 1024; // planilha (csv/xlsx/xls)
+const AI_SHEET_MAX_CHARS = 30000;           // texto da planilha enviado ao Fredy
+const AI_IMG_MAX_SIDE = 1568;               // lado maior da foto enviada
+let _aiImgChain = Promise.resolve(); // fotos reduzidas uma por vez (várias fotos grandes ao mesmo tempo derrubam a aba no celular)
+function _aiClipSheet(text, name){
+  const s = String(text ?? '');
+  if(s.length <= AI_SHEET_MAX_CHARS) return s;
+  _showToast(t('ai_sheet_trimmed')(name));
+  return s.slice(0, AI_SHEET_MAX_CHARS) + '\n[...]';
+}
+// Reduz a foto (lado maior até 1568 px) e devolve um dataURL JPEG. Falha se o navegador não decodificar (ex.: HEIC no Chrome).
+function _aiShrinkImage(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try{
+        const w0 = img.naturalWidth, h0 = img.naturalHeight;
+        if(!w0 || !h0) throw new Error('empty image');
+        const k = Math.min(1, AI_IMG_MAX_SIDE / Math.max(w0, h0));
+        const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = c.toDataURL('image/jpeg', 0.85);
+        if(!dataUrl.startsWith('data:image/jpeg')) throw new Error('jpeg encode failed');
+        resolve(dataUrl);
+      } catch(err){ reject(err); }
+      finally{ URL.revokeObjectURL(url); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode failed')); };
+    img.src = url;
+  });
+}
 function aiImgSelect(e){
   const files = Array.from(e.target.files);
   if(!files.length) return;
   files.forEach(file => {
     const id = Date.now() + '_' + Math.random().toString(36).slice(2);
     const ext = file.name.split('.').pop().toLowerCase();
+    const isSheet = ext === 'csv' || ext === 'xlsx' || ext === 'xls';
+    if(isSheet && file.size > AI_SHEET_MAX_BYTES){ _showToast(t('ai_file_big_sheet')(file.name)); return; }
+    if(!isSheet && file.size > AI_IMG_MAX_BYTES){ _showToast(t('ai_file_big_img')(file.name)); return; }
     if(ext === 'csv'){
       const reader = new FileReader();
       reader.onload = ev => {
-        _aiImgList.push({ id, type:'sheet', text: ev.target.result, name: file.name });
+        _aiImgList.push({ id, type:'sheet', text: _aiClipSheet(ev.target.result, file.name), name: file.name });
         _aiRenderPreviewBar();
       };
       reader.readAsText(file);
@@ -8761,7 +8802,7 @@ function aiImgSelect(e){
             const allText = wb.SheetNames.map(sn =>
               `=== ${sn} ===\n` + XLSX.utils.sheet_to_csv(wb.Sheets[sn])
             ).join('\n\n');
-            _aiImgList.push({ id, type:'sheet', text: allText, name: file.name });
+            _aiImgList.push({ id, type:'sheet', text: _aiClipSheet(allText, file.name), name: file.name });
           } catch(err){
             console.error('[AI] XLSX parse error', err);
             _aiImgList.push({ id, type:'sheet', text: lang==='en'?'[Failed to parse file]':'[Erro ao ler arquivo]', name: file.name });
@@ -8774,13 +8815,13 @@ function aiImgSelect(e){
       };
       reader.readAsArrayBuffer(file);
     } else {
-      const reader = new FileReader();
-      reader.onload = ev => {
-        const dataUrl = ev.target.result;
-        _aiImgList.push({ id, type:'image', base64: dataUrl.split(',')[1], mediaType: file.type || 'image/jpeg', dataUrl, name: file.name });
+      _aiImgChain = _aiImgChain.then(() => _aiShrinkImage(file)).then(dataUrl => {
+        _aiImgList.push({ id, type:'image', base64: dataUrl.split(',')[1], mediaType: 'image/jpeg', dataUrl, name: file.name });
         _aiRenderPreviewBar();
-      };
-      reader.readAsDataURL(file);
+      }).catch(err => {
+        console.error('[AI] image decode error', err);
+        _showToast(t('ai_img_unsupported')(file.name));
+      });
     }
   });
   e.target.value = '';
