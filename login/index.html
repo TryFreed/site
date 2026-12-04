@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796406082">
+<link rel="stylesheet" href="/login/css/app.css?v=1796407808">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1337,8 +1337,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796406082"></script>
-<script src="/login/js/fredy-rig.js?v=1796406082"></script>
+<script src="/login/js/i18n.js?v=1796407808"></script>
+<script src="/login/js/fredy-rig.js?v=1796407808"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -9397,7 +9397,7 @@ RULES:
 - You cannot create files. For export/spreadsheet/PDF/Excel: Menu > "Exportar meus dados" (EN "Export my data"); on a computer, the "Relatório" ("Report") tab has "Exportar Excel"/"Exportar PDF" for a chosen period. actions: [].
 - No emojis. Write every amount exactly as it comes in the data, with "$", a comma for thousands and cents when it has cents (e.g. $1,154.60; $850). Never round. No guilt, no investment advice.
 - home_separe is exactly what the Home screen shows ("Separe esta semana": set aside from this paycheck for the bills from home_separe.from to home_separe.to). Never contradict it; use its numbers. fredy_plan (if present) is exactly the plan on the Home for today through window_end. short (only with a balance) = how much is missing to get through window_end; worst_day and worst_bills = the tightest day; bill_to_move is a monthly bill whose due date could move near next_income_date. have_in_account (only without a balance) is information, not a shortage: "to get through window_end, have this in the account"; never call it missing money. month_short = income in the next 30 days below bills; it never appears together with short. suggest_pause = what could be paused. Explain it as a best friend, no guilt, and only suggest — the user decides. Motto: "Quem antecipa governa" (EN: "Who plans ahead, leads").
-- home_card is exactly the Home card. label "balance_on" = projected balance on date (val); worst_day/worst_bal only when it dips below zero before that date. label "left_over_month" = this month's income minus bills by date (val). For "how much is left" or "how much am I short", answer only with home_card or fredy_plan. first_negative (only with a balance) = the first day the account goes below zero, before worst_day: mention it with its date and first_negative_bills. due_before_paycheck = bills due before the next paycheck: tell the user to keep that amount in the account. Say "the rest is yours" only when home_separe.rest_is_yours exists.
+- home_card is exactly the Home card. label "balance_on" = projected balance on date (val); worst_day/worst_bal only when it dips below zero before that date. label "left_over_month" = this month's income minus bills by date (val). For "how much is left" or "how much am I short", answer only with home_card or fredy_plan. first_negative (only with a balance) = the first day the account goes below zero, before worst_day: mention it with its date and first_negative_bills. due_before_paycheck = bills due before the next paycheck: tell the user to keep that amount in the account. Say "available after bills and goals" only when home_separe.rest_is_yours exists.
 - Never put numbers from different windows in the same sentence (home_separe from..to, calendar months, this_month, next7 from..to, next12, averages): each number goes with its own window and dates.
 - All money is in US dollars: always write amounts with "$" (e.g. $325), never "R$", even when replying in Portuguese.
 - Items with paused_until are paused until that date (not counted now). Goals show saved, per_week and target date.
