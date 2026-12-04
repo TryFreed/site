@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796408299">
+<link rel="stylesheet" href="/login/css/app.css?v=1796409349">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1337,8 +1337,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796408299"></script>
-<script src="/login/js/fredy-rig.js?v=1796408299"></script>
+<script src="/login/js/i18n.js?v=1796409349"></script>
+<script src="/login/js/fredy-rig.js?v=1796409349"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -1864,6 +1864,7 @@ async function handleLogout(){
     clearTimeout(_paidSlowTimer);_paidSlowTimer=null;
     if(_notifCheckTimeout){clearTimeout(_notifCheckTimeout);_notifCheckTimeout=null;}
     localStorage.removeItem('tryfreed_lang');
+    _resReset(); // Reserva: nada da conta anterior fica em memória
     ['homeScreen','loginScreen','resetScreen','onboardingScreen','pinScreen','pinSetupScreen','paywallScreen','appScreen'].forEach(id=>{
       const el=document.getElementById(id);
       if(el) el.style.display='none';
@@ -1954,6 +1955,7 @@ async function loadFromSupabase(){
     currentBalance=parseFloat(prof.data.current_balance);currentBalanceDate=String(prof.data.current_balance_date).slice(0,10);
     if(!isFinite(currentBalance)){currentBalance=null;currentBalanceDate=null;}
   }
+  _resUidGuard();currentBalanceSetAt=prof.data?.current_balance_set_at||null; // Reserva (R13): troca de conta zera a Reserva antes; set_at nulo até a migração e até o próximo saldo informado
   // load start_date — default Jan 2026 for users without a saved choice
   if(prof.data?.start_date){
     START=new Date(prof.data.start_date+'T00:00:00');
@@ -1963,12 +1965,14 @@ async function loadFromSupabase(){
   // store full profile for dashboard card
   window._profile = prof.data || {};
   ['avatar_color','avatar_color_conjuge'].forEach(k=>{const c=window._profile[k];if(c!=null&&!/^#[0-9a-f]{3,8}$/i.test(String(c)))window._profile[k]=null;}); // só cor #hex entra em style=
-  // movimentos das metas (tabela nova; erro aqui não bloqueia o app)
+  // movimentos das metas e da Reserva, em paralelo (tabelas novas; erro aqui não bloqueia o app)
+  const _resP=_resLoad(); // Reserva: nunca rejeita; erro fica em _resLoadErr
   try{
     const mv=await _supa.from('meta_movimentos').select('*').eq('user_id',_user.id);
     if(mv.error) console.warn('[load] meta_movimentos:',mv.error.message);
     metaMovs=(mv.data||[]).map(x=>({...x,valor:Number(x.valor)||0}));
   }catch(e){console.warn('[load] meta_movimentos rede:',e.message);metaMovs=[];}
+  await _resP;
   _computeFullDirty=true;
   return true;
 }
@@ -5235,7 +5239,7 @@ async function confirmDeleteAccount(){
       try{await _supa.auth.signOut();}catch(e){}
       _delaccBusy=false;
       document.getElementById('deleteAccountModal').style.display='none';
-      _user=null;_appRunning=false;rendas=[];bills=[];metas=[];dividas=[];
+      _user=null;_appRunning=false;rendas=[];bills=[];metas=[];dividas=[];_resReset();
       showHome();_showToast(t('delacc_done'),'#475569');
       return;
     }
@@ -5360,10 +5364,82 @@ async function _saveCB(raw){
   if(_user){
     const {error}=await _supa.from('profiles').upsert({user_id:_user.id,current_balance:currentBalance,current_balance_date:currentBalanceDate},{onConflict:'user_id'});
     if(error){[currentBalance,currentBalanceDate]=old;_computeFullDirty=true;console.error('[saveCB]',error);_showToast(t('err_save_failed'));return false;}
+    _resAfterBalSave(); // Reserva (R13): hora do saldo vem do servidor
   }
   _showToast(t('cb_saved'),'#10b981');
   return true;
 }
+// ── RESERVA: dados (tabela reserva_movimentos, R13). Erro nunca bloqueia o app: sem dados, os números ficam iguais aos de antes. ──
+// _resUid = dono do que está em memória. _resGen muda a cada gravação/apagamento/troca de conta: leitura que começou antes é descartada.
+let _resUid=null,_resGen=0,_resDay='',_resRefT=0;
+function _resRow(x){return {id:x.id,tipo:x.tipo,valor_cents:Number(x.valor_cents)||0,data:String(x.data||'').slice(0,10),created_at:x.created_at};}
+function _rsIsNew(){try{return !!_user&&!localStorage.getItem('rs_seen_'+_user.id);}catch(e){return false;}}
+function _rsSeen(){try{if(_user)localStorage.setItem('rs_seen_'+_user.id,'1');}catch(e){}const b=document.getElementById('dkResNew');if(b)b.hidden=true;}
+// Nunca misturar contas: zera tudo da Reserva em memória (troca de conta e saída)
+function _resReset(){reservaMovs=[];currentBalanceSetAt=null;_resLoaded=false;_resLoadErr=null;_resUid=null;_resGen++;_resRefT=0;_computeFullDirty=true;}
+function _resUidGuard(){const u=(_user&&_user.id)||null;if(u!==_resUid){_resReset();_resUid=u;}}
+async function _resLoad(){
+  _resUidGuard();
+  if(!_user)return false;
+  const uid=_user.id,g=_resGen;
+  try{
+    const q=await _supa.from('reserva_movimentos').select('id,tipo,valor_cents,data,created_at').eq('user_id',uid).order('created_at',{ascending:true}).order('id',{ascending:true});
+    if(_resUid!==uid||g!==_resGen)return false; // trocou de conta, ou gravou/apagou durante a leitura: descarta esta leitura
+    if(q.error){console.warn('[load] reserva:',q.error.message);_resLoadErr=q.error;return false;} // tabela ainda não existe ou erro: fica só o que já era DESTA conta
+    reservaMovs=(q.data||[]).map(_resRow);_resLoadErr=null;_resRefT=Date.now();return true;
+  }catch(e){console.warn('[load] reserva rede:',e&&e.message);if(_resUid===uid&&g===_resGen)_resLoadErr=e||true;return false;}
+  finally{if(_resUid===uid){_resLoaded=true;_computeFullDirty=true;}try{const b=document.getElementById('dkResNew');if(b){b.textContent=t('rs_new');b.hidden=!_rsIsNew();}}catch(e){}}
+}
+// Grava 1 movimento; o servidor define id e created_at. Devolve a linha gravada ou null (já avisou).
+async function _resInsert(tipo,cents){
+  if(!_user||_resUid!==_user.id)return null;
+  const uid=_user.id;_resGen++;
+  try{
+    const {data,error}=await _supa.from('reserva_movimentos').insert({user_id:uid,tipo,valor_cents:cents,data:_dateToStr(new Date())}).select('id,tipo,valor_cents,data,created_at').single();
+    if(error||!data){console.error('[reserva] gravar:',error);_showToast(t('rs_err_save'));return null;}
+    if(_resUid!==uid)return null; // saiu da conta enquanto gravava
+    const x=_resRow(data);_resGen++;if(!reservaMovs.some(y=>y.id===x.id))reservaMovs.push(x);_computeFullDirty=true;return x;
+  }catch(e){console.error('[reserva] gravar rede:',e);_showToast(t('rs_err_save'));return null;}
+}
+async function _resDelete(id){
+  if(!_user||!id||_resUid!==_user.id)return false;
+  const uid=_user.id;_resGen++;
+  try{
+    const {error,count}=await _supa.from('reserva_movimentos').delete({count:'exact'}).eq('id',id).eq('user_id',uid);
+    if(error||count!==1){console.error('[reserva] apagar:',error||count);_showToast(t('rs_err_del'));return false;}
+    if(_resUid!==uid)return false;
+    _resGen++;reservaMovs=reservaMovs.filter(x=>x.id!==id);_computeFullDirty=true;return true;
+  }catch(e){console.error('[reserva] apagar rede:',e);_showToast(t('rs_err_del'));return false;}
+}
+// Depois de gravar o saldo: o gatilho grava a hora do servidor. Até ela chegar, usa uma hora provisória depois de todo movimento conhecido (nenhum conta duas vezes).
+function _resAfterBalSave(){
+  let k=Date.now()*1000;(reservaMovs||[]).forEach(x=>{const v=_resTs(x.created_at);if(isFinite(v)&&v>=k)k=v+1;});
+  currentBalanceSetAt=_resTsIso(k);_computeFullDirty=true;
+  if(!_user)return;
+  const uid=_user.id;
+  _supa.from('profiles').select('current_balance_set_at').eq('user_id',uid).maybeSingle().then(({data,error})=>{
+    if(error||!data||!data.current_balance_set_at||!_user||_user.id!==uid)return; // migração ainda não rodou, rede, ou trocou de conta: fica a provisória
+    if(data.current_balance_set_at!==currentBalanceSetAt){
+      currentBalanceSetAt=data.current_balance_set_at;_computeFullDirty=true;
+      if(reservaMovs.length>0&&_appRunning){try{rebuild();}catch(e){console.error('[reserva] set_at',e);}} // sem movimentos o set_at não muda nenhum número
+    }
+  }).catch(()=>{});
+}
+// Caso 24: virou o dia com a página aberta = recalcula sem recarregar
+function _resDayCheck(){const d=_dateToStr(new Date());if(!_resDay){_resDay=d;return;}if(d===_resDay)return;_resDay=d;if(!_appRunning)return;try{rebuild();}catch(e){console.error('[reserva] novo dia',e);}}
+// Voltou para a aba: lê a Reserva de novo (outro aparelho pode ter mexido). No máximo 1 vez por minuto; só redesenha se algo mudou.
+async function _resRefresh(){
+  if(!_appRunning||!_user||!_resLoaded)return;
+  const now=Date.now();if(now-_resRefT<60000)return;_resRefT=now;
+  const before=_resSig()+'|'+!!_resLoadErr;
+  await _resLoad();
+  if(!_appRunning)return;
+  if(_resSig()+'|'+!!_resLoadErr!==before){try{rebuild();}catch(e){console.error('[reserva] recarregar',e);}}
+}
+function _resOnFocus(){_resDayCheck();_resRefresh();}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')_resOnFocus();});
+window.addEventListener('focus',_resOnFocus);
+setInterval(_resDayCheck,60000);
 // Pergunta do saldo no card Separe: quando não há saldo ou ele tem mais de 7 dias; "Agora não" esconde por 7 dias
 function _cbAskDue(){
   try{
@@ -5671,7 +5747,7 @@ _supa.auth.onAuthStateChange(async (event, session)=>{
     _appRunning=false;
     window._initAppDone=false;
     _user=null;
-    rendas=[];bills=[];metas=[];dividas=[];
+    rendas=[];bills=[];metas=[];dividas=[];_resReset(); // Reserva: nada da conta anterior fica em memória
     showHome();
   }
 });
@@ -6006,7 +6082,7 @@ async function ob2Save(){
       if(isFinite(cbv)){pd.current_balance=Math.round(cbv*100)/100;pd.current_balance_date=_dateToStr(t0);}
       const {error}=await _supa.from('profiles').upsert({user_id:_user.id,...pd},{onConflict:'user_id'});
       if(error){console.error('[ob2] perfil:',error);ok=false;}
-      else{_ob2.saved.profile=true;window._profile=Object.assign(window._profile||{},pd);START=new Date(t0);if(pd.current_balance!=null){currentBalance=pd.current_balance;currentBalanceDate=pd.current_balance_date;}_computeFullDirty=true;}
+      else{_ob2.saved.profile=true;window._profile=Object.assign(window._profile||{},pd);START=new Date(t0);if(pd.current_balance!=null){currentBalance=pd.current_balance;currentBalanceDate=pd.current_balance_date;_resAfterBalSave();}_computeFullDirty=true;}
     }
     if(_ob2.saved.profile){
       for(const r of _ob2.rows.rendas){if(!_ob2.saved[r.id]){if(await saveRenda(r))_ob2.saved[r.id]=true;else ok=false;}}
