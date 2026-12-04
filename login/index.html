@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796413681">
+<link rel="stylesheet" href="/login/css/app.css?v=1796413848">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1342,8 +1342,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796413681"></script>
-<script src="/login/js/fredy-rig.js?v=1796413681"></script>
+<script src="/login/js/i18n.js?v=1796413848"></script>
+<script src="/login/js/fredy-rig.js?v=1796413848"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -5116,14 +5116,16 @@ function _newsPick(){
 function _newsOnce(){
   try{
     const sec=document.getElementById('tab-home');if(!sec||!sec.classList.contains('on'))return;
-    if(sec.querySelector('.fredy-tip'))return;
+    if(document.querySelector('.fredy-tip'))return;
     const n=_newsPick();if(!n)return;
     const k='news_card_'+n.id+'_'+_user.id; /* só marca como visto no toque: quem sai do Início sem tocar vê de novo */
     const d=document.createElement('div');d.className='fredy-tip fredy-news';d.setAttribute('role','note');
     d.innerHTML=`<svg class="fredy" viewBox="0 0 240 240" aria-hidden="true"><use href="#fredy-wink"/></svg><span><b>${esc(t('news_'+n.id+'_title'))}</b>${esc(t('news_'+n.id+'_body'))}</span><div class="fn-act"><button type="button" class="fn-go">${esc(t('news_cta_see'))}</button><button type="button" class="fn-later">${esc(t('news_cta_later'))}</button></div>`;
     d.querySelector('.fn-go').onclick=()=>{try{localStorage.setItem(k,'1');}catch(e){}d.remove();showTab(n.tab);};
     d.querySelector('.fn-later').onclick=()=>{try{localStorage.setItem(k,'1');}catch(e){}d.remove();};
-    sec.insertBefore(d,sec.firstChild);
+    /* acima do Separe quando ele está na tela: o topo de #tab-home fica abaixo dele e do gráfico */
+    const sp=document.getElementById('separeHero');
+    if(sp&&sp.offsetParent&&sp.parentNode)sp.parentNode.insertBefore(d,sp);else sec.insertBefore(d,sec.firstChild);
   }catch(e){}
 }
 // ── DICAS DE UMA LINHA DO FREDY (uma vez por aba, só para contas novas: até 21 dias) ──
