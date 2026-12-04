@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796407808">
+<link rel="stylesheet" href="/login/css/app.css?v=1796408299">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1337,8 +1337,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796407808"></script>
-<script src="/login/js/fredy-rig.js?v=1796407808"></script>
+<script src="/login/js/i18n.js?v=1796408299"></script>
+<script src="/login/js/fredy-rig.js?v=1796408299"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -2064,6 +2064,7 @@ let rendas = [];
 let bills = [];
 let metas=[];
 let metaMovs=[];
+let reservaMovs=[],currentBalanceSetAt=null,_resLoadErr=null,_resLoaded=false; // Reserva: movimentos (R1), hora do saldo no servidor (R13), erro e estado da leitura
 let dividas=[];
 let calYear=_today.getFullYear(), calMonth=_today.getMonth();
 let weekStart=sunOf(START);
@@ -2460,11 +2461,13 @@ function _mesBalD(){const s=String(currentBalanceDate||'');return (currentBalanc
 // Saldo fora do período do Calendário não é aplicado (o computeFull também não aplica)
 function _mesAdjNow(){const f=(typeof START!=='undefined'&&START)?_dateToStr(START):'0000-01-01',e=(typeof END!=='undefined'&&END)?_dateToStr(END):'9999-12-31',D0=_mesBalD(),D=D0&&D0>=f&&D0<=e?D0:null,adj=_mesCashAdj(bills,D,f,e);if(D)(typeof dividas!=='undefined'&&dividas?dividas:[]).forEach(d=>{if(!d||d.no_plano!==true)return;(d.payments||[]).forEach(p=>{const c=Math.round((Number(p&&p.amount)||0)*100);if(p&&p.local_date===D&&c>0)adj.post[D]=(adj.post[D]||0)-c;});});return adj;} // QA-054: pagamento de dívida feito no dia do saldo informado sai logo depois dele (igual à conta paga: 2x, nunca 0x)
 // Fim do dia no Calendário/Semana: ajuste das pagas (pre), saldo informado (_cbFix), o que sai depois do saldo (post)
-function _cbStep(d,bal,adj){
+function _cbStep(d,bal,adj,res){
   const s=_dateToStr(d);
   if(adj&&adj.pre[s]) bal+=adj.pre[s]/100;
+  if(res&&res.pre[s]) bal+=res.pre[s]/100; // Reserva (R8)
   bal=_cbFix(d,bal);
   if(adj&&adj.post[s]) bal+=adj.post[s]/100;
+  if(res&&res.post[s]) bal+=res.post[s]/100; // Reserva (R8)
   return bal;
 }
 // Atrasada: recorrente (não única, não meta), sem marca, venceu entre max(início, hoje-31) e ontem, e depois da data do saldo (antes dela = presumida paga: só perguntar). Dias por data de calendário.
@@ -2510,12 +2513,80 @@ function _mesRepBills(bs,from,to,now,D,startD){
   return r;
 }
 // MES-E4-PURE-END
+// RESERVA-PURE-START (Reserva: design/prototipos/reserva/REGRAS.md. Dinheiro em centavos; datas 'YYYY-MM-DD' locais; created_at e set_at = hora do servidor. Teste: tests/unit/reserva-test.js)
+// Hora do servidor ('2026-12-04T18:00:00.123456+00:00') -> microssegundos (número ordenável). Inválida = NaN.
+function _resTs(s){let v=String(s||'').trim().replace(' ','T');if(/[+-]\d\d$/.test(v))v+=':00';const m=/\.(\d+)/.exec(v),ms=Date.parse(v.replace(/\.\d+/,''));if(!isFinite(ms))return NaN;return Math.floor(ms/1000)*1e6+Number(((m?m[1]:'')+'000000').slice(0,6));}
+function _resTsIso(k){return new Date(Math.floor(k/1000)).toISOString().slice(0,19)+'.'+String(k%1000000).padStart(6,'0')+'+00:00';}
+// R1: ordem (created_at, id); 'saldo' troca o valor corrente, 'guardar' soma, 'tirar' subtrai. R5: efetivo do Tirar = min(c, max(0, valor antes dele)).
+function _resResolve(rows){
+  const L=(rows||[]).filter(x=>x&&(x.tipo==='saldo'||x.tipo==='guardar'||x.tipo==='tirar')).map(x=>{const k=_resTs(x.created_at);return {...x,valor_cents:Math.round(Number(x.valor_cents)||0),_k:isFinite(k)?k:0};});
+  L.sort((a,b)=>(a._k-b._k)||(String(a.id)<String(b.id)?-1:String(a.id)>String(b.id)?1:0));
+  let cur=0;
+  L.forEach(x=>{const v=x.valor_cents;if(x.tipo==='saldo'){x.eff=0;cur=v;}else if(x.tipo==='guardar'){x.eff=v;cur+=v;}else{x.eff=Math.min(v,Math.max(0,cur));cur-=v;}});
+  return {R:Math.max(0,cur),rawR:cur,rows:L};
+}
+function _resAge(D,todayS){return Math.round((new Date(todayS+'T00:00:00')-new Date(D+'T00:00:00'))/864e5);}
+// R6/R7: ajuste do caixa por dia (centavos). pre = dias depois de D (antes do saldo informado no passo da R8); post = dia D, depois do saldo informado.
+function _resAdj(rows,D,setAt,todayS,fromS,toS){
+  const pre={},post={},add=(o,k,c)=>{o[k]=(o[k]||0)+c;};
+  if(!D||D<fromS||D>toS)return {pre,post};
+  const age=_resAge(D,todayS);if(!(age>=0&&age<=30))return {pre,post};
+  const sk=setAt?_resTs(setAt):null;
+  _resResolve(rows).rows.forEach(x=>{
+    if(x.tipo==='saldo'||!x.data||x.data<D||x.data>toS)return;
+    const c=x.tipo==='guardar'?-x.valor_cents:x.eff;if(!c)return;
+    if(sk!==null){if(!(x._k>sk))return;if(x.data===D)add(post,D,c);else add(pre,x.data,c);return;}
+    if(x.data>D){add(pre,x.data,c);return;}
+    if(x.tipo==='guardar')add(post,D,c); // set_at nulo e data = D: ordem incerta, só o Guardar conta (o caixa nunca fica acima do real)
+  });
+  return {pre,post};
+}
+function _resAdjNow(){const L=typeof reservaMovs!=='undefined'&&reservaMovs?reservaMovs:[];if(!L.length)return {pre:{},post:{}};const f=(typeof START!=='undefined'&&START)?_dateToStr(START):'0000-01-01',e=(typeof END!=='undefined'&&END)?_dateToStr(END):'9999-12-31',sa=typeof currentBalanceSetAt!=='undefined'?currentBalanceSetAt:null;return _resAdj(L,_mesBalD(),sa,_dateToStr(new Date()),f,e);}
+// R9: assinatura da Reserva para a chave do cache do computeFull
+function _resSig(){const L=typeof reservaMovs!=='undefined'&&reservaMovs?reservaMovs:[],sa=typeof currentBalanceSetAt!=='undefined'&&currentBalanceSetAt?currentBalanceSetAt:'';let last='';L.forEach(x=>{const c=String(x&&x.created_at||'');if(c>last)last=c;});return L.length+'#'+last+'#'+sa;}
+// Um movimento feito agora mexeria no caixa? (prévia e avisos da folha)
+function _resWouldCount(kind,D,setAt,todayS,fromS,toS){if(!D||D<fromS||D>toS)return false;const a=_resAge(D,todayS);if(!(a>=0&&a<=30))return false;if(setAt)return true;return todayS>D||kind==='guardar';}
+// R10: o que aparece no lugar do Caixa. kind: 'today' (idade 0), 'exp' (1-2), 'old' (3-30, cents = saldo informado), 'none'.
+function _resCaixa(daily,todayS,fromS,toS,D,cb){
+  if(!D||cb==null||cb===''||!isFinite(Number(cb))||D<fromS||D>toS)return {kind:'none'};
+  const age=_resAge(D,todayS);if(!(age>=0&&age<=30))return {kind:'none',age};
+  if(age>=3)return {kind:'old',age,D,cents:Math.round(Number(cb)*100)};
+  const x=(daily||[]).find(d=>_dateToStr(d.date)===todayS);if(!x)return {kind:'none',age};
+  return {kind:age===0?'today':'exp',age,D,cents:Math.round(Number(x.bal)*100)};
+}
+// R11: janela hoje..min(hoje+29, END); livre30 = menor saldo; firstNeg = 1º dia em que o caixa ficaria negativo guardando 'cents'.
+function _resWin(todayS,toS){const t=new Date(todayS+'T00:00:00'),l=_dateToStr(new Date(t.getFullYear(),t.getMonth(),t.getDate()+29));return l<toS?l:toS;}
+function _resLivre30(daily,todayS,toS){const e=_resWin(todayS,toS);let best=null;(daily||[]).forEach(x=>{const s=_dateToStr(x.date);if(s<todayS||s>e)return;const c=Math.round(Number(x.bal)*100);if(!best||c<best.c)best={c,day:x};});return best;}
+function _resFirstNeg(daily,todayS,toS,cents){const e=_resWin(todayS,toS);for(const x of (daily||[])){const s=_dateToStr(x.date);if(s<todayS||s>e)continue;const c=Math.round(Number(x.bal)*100)-cents;if(c<0){let nm='',a=0;(x.evs||[]).forEach(v=>{const n=Number(v.a)||0;if(n<a){a=n;nm=v.nm||v.src||'';}});return {date:x.date,c,name:nm};}}return null;}
+// R3: valida o digitado. kind 'guardar'|'tirar'|'saldo'; Rc = reserva (centavos); caixaC = Caixa mostrado (today/exp) ou null. err: ''|'num'|'dec'|'max'|'over'.
+function _resCheck(kind,raw,Rc,caixaC){
+  let s=String(raw==null?'':raw).replace(/[$\s]/g,'');
+  if(/,\d{1,2}$/.test(s)&&(s.indexOf('.')<0||s.lastIndexOf('.')<s.lastIndexOf(',')))s=s.replace(/\./g,'').replace(',','.'); // 50,00 e 1.250,50
+  s=s.replace(/,/g,'');
+  if(s==='')return {ok:false,err:'',cents:0,confirm:false};
+  if(!/^\d*\.?\d*$/.test(s)||s==='.')return {ok:false,err:'num',cents:0,confirm:false};
+  if(/\.\d{3,}/.test(s))return {ok:false,err:'dec',cents:0,confirm:false};
+  const c=Math.round(parseFloat(s)*100);
+  if(c>100000000)return {ok:false,err:'max',cents:c,confirm:false};
+  if(kind==='saldo')return {ok:true,err:'',cents:c,confirm:false};
+  if(c<=0)return {ok:false,err:'',cents:c,confirm:false};
+  if(kind==='tirar'&&c>Rc)return {ok:false,err:'over',cents:c,confirm:false};
+  return {ok:true,err:'',cents:c,confirm:kind==='guardar'&&(c>100000||(caixaC!=null&&c>caixaC))};
+}
+// R4: só o mais recente (ordem da R1), de qualquer tipo (inclui 'saldo'), e só com data = hoje. Devolve a linha ou null.
+function _resLastDeletable(rows,todayS){const L=_resResolve(rows).rows,x=L[L.length-1];return x&&x.data===todayS?x:null;}
+// R12: linhas do Calendário no dia (fora de evs, in/out e categorias)
+function _resOnDay(rows,dayS){return _resResolve(rows).rows.filter(x=>x.data===dayS&&x.tipo!=='saldo').map(x=>({tipo:x.tipo,cents:x.valor_cents}));}
+// Dinheiro da Reserva: sempre $1,234.56 (2 casas, como o protótipo aprovado)
+function _resMoney(c){const n=Math.round(Number(c)||0),a=Math.abs(n)/100;return (n<0?'-':'')+'$'+a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+// RESERVA-PURE-END
 
 function computeFull(){
-  const _dk=_debtSig(); // D2: dívida mudou = recalcula
+  const _dk=_debtSig()+'|'+_dateToStr(new Date())+'|'+_resSig(); // D2: dívida mudou = recalcula. Reserva (R9): novo dia ou Reserva mudou = recalcula
   if(!_computeFullDirty&&_computeFullCache&&_computeFullCache._dk===_dk) return _computeFullCache;
   let bal=initialBalance,totalIn=0,totalOut=0;
   const adj=_mesAdjNow(); // E4: conta paga sai do saldo no dia do caixa (pre) ou logo depois do saldo informado (post); eventos e totais continuam no vencimento
+  const res=_resAdjNow(); // Reserva (R8): resPre antes do saldo informado; resPost depois do adj.post
   const daily=[],monthly={};
   let cur=new Date(START),pFS=false,pFM=false;
   while(cur<=END){
@@ -2528,8 +2599,10 @@ function computeFull(){
     bal+=dayIn-dayOut;
     const _ds=_dateToStr(cur);
     if(adj.pre[_ds]) bal+=adj.pre[_ds]/100;
+    if(res.pre[_ds]) bal+=res.pre[_ds]/100;
     if(currentBalance!=null&&currentBalanceDate&&_ds===currentBalanceDate) bal=currentBalance;
     if(adj.post[_ds]) bal+=adj.post[_ds]/100;
+    if(res.post[_ds]) bal+=res.post[_ds]/100;
     daily.push({date:new Date(cur),bal,in:dayIn,out:dayOut,evs});
     const mk=y+'-'+m;
     if(!monthly[mk]) monthly[mk]={year:y,month:m,in:0,out:0,evs:[]};
@@ -2637,7 +2710,7 @@ function computeFredyPlan(sep){
   let hasBal=false,S=0,skipTodayIn=false;
   if(currentBalance!=null&&currentBalance!==''&&isFinite(Number(currentBalance))&&currentBalanceDate){
     const bd=new Date(String(currentBalanceDate).slice(0,10)+'T00:00:00'),age=(typeof START!=='undefined'&&START&&bd<new Date(START.getFullYear(),START.getMonth(),START.getDate()))?-1:Math.round((t0-bd)/864e5); // saldo antes do início do app: não vale
-    if(age===0){hasBal=true;S=C(currentBalance);skipTodayIn=true;}
+    if(age===0){hasBal=true;S=C(currentBalance)+(_resAdjNow().post[t0s]||0);skipTodayIn=true;} // Reserva (R8): o que entrou ou saiu da reserva depois do saldo de hoje
     else if(age>0&&age<=30){const dl=computeFull().daily.find(x=>_dateToStr(x.date)===t0s);if(dl){hasBal=true;S=C(dl.bal)-C(dl.in)+C(dl.out)-(_mesAdjNow().pre[t0s]||0);}} // E4: tira o ajuste de hoje das pagas (o Plano conta o de hoje no dia 0)
   }
   // Parcelas de dívida atrasadas: sem saldo entram hoje; com saldo, como antes, não entram
@@ -3910,14 +3983,14 @@ function buildWeek(){
   document.getElementById('weekTitle').textContent=wTitle;
 
   // compute balance before weekStart (starting from initialBalance)
-  const _adj=_mesAdjNow(); // E4: contas pagas saem no dia do caixa (mesmo ajuste do computeFull)
+  const _adj=_mesAdjNow(),_res=_resAdjNow(); // E4: contas pagas saem no dia do caixa (mesmo ajuste do computeFull). Reserva: R8
   let bal=initialBalance;let cur=new Date(START);let pFS=false,pFM=false;
   while(cur<weekStart){
     const dow=cur.getDay();
     const isF=(!pFS&&dow===0)||(!pFM&&dow===1);
     if(dow===0)pFS=true;if(dow===1)pFM=true;
     bal+=getEventsForDate(cur,isF).reduce((s,e)=>s+e.a,0);
-    bal=_cbStep(cur,bal,_adj);
+    bal=_cbStep(cur,bal,_adj,_res);
     cur.setDate(cur.getDate()+1);
   }
 
@@ -3939,7 +4012,7 @@ function buildWeek(){
     const evs=inRange?getEventsForDate(date,isFirst):[];
     evs.forEach(e=>{if(e.a>0)wIn+=e.a;else{wOut+=Math.abs(e.a);const _wb=e.id?bills.find(x=>x.id===e.id):null;weekBillsList.push({name:e.nm||e.l.replace(/^-\$[\d.]+ /,''),val:Math.abs(e.a),cat:e.cat,paid:!!(_wb&&isBillPaidOnDay(_wb,date.getFullYear(),date.getMonth(),date.getDate()))});}});
     bal+=evs.reduce((s,e)=>s+e.a,0);
-    bal=_cbStep(date,bal,_adj);
+    bal=_cbStep(date,bal,_adj,_res);
 
     const cell=document.createElement('div');
     const hasI=evs.some(e=>e.a>0),hasO=evs.some(e=>e.a<0&&e.t!=='pp'&&e.t!=='u'),hasP=evs.some(e=>e.t==='pp'||e.t==='u');
@@ -4000,12 +4073,12 @@ function buildCal(){
 
   let bal=initialBalance;let cur=new Date(START);let pFS=false,pFM=false;
   const thisStart=new Date(calYear,calMonth,1);
-  const _adj=_mesAdjNow(); // E4: contas pagas saem no dia do caixa (mesmo ajuste do computeFull)
+  const _adj=_mesAdjNow(),_res=_resAdjNow(); // E4: contas pagas saem no dia do caixa (mesmo ajuste do computeFull). Reserva: R8
   while(cur<thisStart){
     const dow=cur.getDay();const isF=(!pFS&&dow===0)||(!pFM&&dow===1);
     if(dow===0)pFS=true;if(dow===1)pFM=true;
     bal+=getEventsForDate(cur,isF).reduce((s,e)=>s+e.a,0);
-    bal=_cbStep(cur,bal,_adj);
+    bal=_cbStep(cur,bal,_adj,_res);
     cur.setDate(cur.getDate()+1);
   }
 
@@ -4024,7 +4097,7 @@ function buildCal(){
     const evs=inRange?getEventsForDate(date,isFirst):[];
     evs.forEach(e=>{if(e.a>0)mIn+=e.a;else mOut+=Math.abs(e.a);});
     bal+=evs.reduce((s,e)=>s+e.a,0);
-    bal=_cbStep(date,bal,_adj);
+    bal=_cbStep(date,bal,_adj,_res);
 
     const cell=document.createElement('div');
     const hasI=evs.some(e=>e.a>0),hasO=evs.some(e=>e.a<0&&e.t!=='pp'&&e.t!=='u'),hasP=evs.some(e=>e.t==='pp'||e.t==='u');
