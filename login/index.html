@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796414095">
+<link rel="stylesheet" href="/login/css/app.css?v=1796414417">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1342,8 +1342,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796414095"></script>
-<script src="/login/js/fredy-rig.js?v=1796414095"></script>
+<script src="/login/js/i18n.js?v=1796414417"></script>
+<script src="/login/js/fredy-rig.js?v=1796414417"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -7325,49 +7325,33 @@ async function saveDrawerStartDate(){
 // ── TOUR GUIADO ───────────────────────────────────────────────────
 let _tourStep=0;
 const _tourSteps=[
-  {tab:'home',      sel:'#homeDashboard',
-   pt:'Bem-vindo ao TryFreed! Este é seu dashboard principal. Aqui você vê sua saúde financeira, saldo, metas e próximos vencimentos — tudo de um jeito rápido.',
-   en:'Welcome to TryFreed! This is your main dashboard. Here you see your financial health, balance, goals and upcoming bills — all at a glance.'},
-  {tab:null,        sel:'#homeDashboard .hd-section',
-   pt:'Este é seu perfil. Clique para editar seu nome, cor do avatar e objetivos financeiros. Se for casado(a), adicione seu(sua) parceiro(a) aqui também.',
-   en:'This is your profile. Click to edit your name, avatar color and financial goals. If married, add your partner here too.'},
-  {tab:null,        sel:'.hd-health-bar-bg',
-   pt:'Sua saúde financeira é calculada automaticamente. Quanto mais verde, melhor! Ela considera sua margem, metas, dívidas e saldo.',
-   en:'Your financial health score is calculated automatically. The greener, the better! It considers your margin, goals, debts and balance.'},
-  {tab:'renda',     sel:'#bn-renda',
-   pt:"Na aba Renda você registra tudo que entra — salário, freelances, renda passiva. Clique em '+ Adicionar renda' para começar.",
-   en:"In the Income tab you register everything coming in — salary, freelance, passive income. Click '+ Add income' to start."},
-  {tab:null,        sel:'#rendaToggleBtn',
-   pt:"Se você é casado(a), pode atribuir cada renda ou despesa a um perfil — seu ou do(a) seu(sua) parceiro(a). Assim você sabe exatamente quem ganha e gasta o quê.",
-   en:"If married, you can assign each income or expense to a profile — yours or your partner's. This way you know exactly who earns and spends what."},
-  {tab:'bills',     sel:'#bn-bills',
-   pt:'Na aba Despesas você registra contas, assinaturas e gastos fixos. Organize por categorias e nunca perca um vencimento.',
-   en:'In the Expenses tab you register bills, subscriptions and fixed costs. Organize by categories and never miss a due date.'},
-  {tab:'dividas',   sel:'#bn-dividas',
-   pt:'Na aba Dívidas você controla empréstimos e cartões. O app calcula juros e te mostra quanto falta para quitar cada dívida.',
-   en:'In the Debts tab you track loans and credit cards. The app calculates interest and shows how much is left to pay off each debt.'},
-  {tab:'semana',    sel:'#bn-semana',
-   pt:'A vista Semanal mostra seus compromissos financeiros da semana — rendas previstas e contas a vencer. Navegue entre semanas com as setas.',
-   en:'The Weekly view shows your financial commitments for the week — expected income and bills due. Navigate between weeks with the arrows.'},
-  {tab:'cal',       sel:'#bn-cal',
-   pt:'O Calendário mostra tudo por data. Veja o mês inteiro de uma vez e identifique semanas mais pesadas financeiramente.',
-   en:'The Calendar shows everything by date. See the whole month at once and identify financially heavier weeks.'},
-  {tab:'metas',     sel:'#bn-metas',
-   pt:'Em Metas você define objetivos financeiros — comprar algo, juntar reserva, viajar. O app acompanha seu progresso automaticamente.',
-   en:'In Goals you set financial objectives — buy something, build a reserve, travel. The app tracks your progress automatically.'},
-  {tab:'relatorio', sel:'#bn-relatorio',
-   pt:'O Relatório mostra gráficos detalhados de receitas vs despesas. Exporte para Excel ou PDF para ter um controle completo.',
-   en:'The Report shows detailed charts of income vs expenses. Export to Excel or PDF for complete control.'},
-  {tab:null,        sel:'#aiFab',
-   pt:'O Fredy é seu assistente financeiro com IA! Ele conhece seus dados e dá sugestões personalizadas. Use voz, imagens ou texto para interagir.',
-   en:'Fredy is your AI financial assistant! He knows your data and gives personalized suggestions. Use voice, images or text to interact.'},
-  {tab:'home',      sel:'.gcal-btn',
-   pt:'Sincronize suas despesas e rendas com o Google Calendar automaticamente! Assim você recebe lembretes das suas contas no celular.',
-   en:'Sync your expenses and income with Google Calendar automatically! Get bill reminders directly on your phone.'},
-  {tab:null,        sel:null,    last:true,
-   pt:'Última dica! Configure um PIN de acesso rápido para abrir o TryFreed com segurança sem precisar digitar sua senha toda vez.',
-   en:'Last tip! Set up a quick access PIN to open TryFreed securely without typing your password every time.'},
+  {tab:'home',    sel:['#separeHero'], k:'tour2_1'},
+  {tab:'cal',     sel:['#bn-cal','#tab-btn-cal','#deskSide [data-tab="cal"]'], k:'tour2_2'},
+  {tab:'home',    sel:['#bn-add'], k:'tour2_3'},
+  {tab:'metas',   sel:['#bn-metas','#tab-btn-metas','#deskSide [data-tab="metas"]'], k:'tour2_4'},
+  {tab:'home',    sel:['#bn-mais','.app-header .tabs','#deskSide'], k:'tour2_5'},
+  {tab:'reserva', sel:['#deskSide [data-tab="reserva"]','#tab-btn-reserva','#rsRoot'], k:'tour2_6'},
+  {tab:'home',    sel:['#aiFab','#dkFredy'], k:'tour2_7'},
+  {tab:null,      sel:null, last:true, k:'tour2_8'},
 ];
+// Primeiro seletor com elemento visível (display:none dá retângulo 0); nenhum: null (balão centralizado)
+function _tourPick(sel){
+  const list=Array.isArray(sel)?sel:(sel?[sel]:[]);
+  for(const s of list){
+    const el=document.querySelector(s);
+    if(!el) continue;
+    const r=el.getBoundingClientRect();
+    if(r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden') return el;
+  }
+  return null;
+}
+function _tourPlaceRing(ring,el){
+  const r=el.getBoundingClientRect(),p=6,vh=window.innerHeight,vw=window.innerWidth;
+  const top=Math.max(4,r.top-p),left=Math.max(4,r.left-p);
+  const bottom=Math.min(vh-4,r.bottom+p),right=Math.min(vw-4,r.right+p);
+  ring.style.top=top+'px';ring.style.left=left+'px';
+  ring.style.width=Math.max(0,right-left)+'px';ring.style.height=Math.max(0,bottom-top)+'px';
+}
 
 function tourIsFirstTime(){
   if(!_user||localStorage.getItem('tour_done_v2_'+_user.id)) return false;
@@ -7391,8 +7375,10 @@ function tourReset(){
 }
 
 let _tourTimer=null;
+let _tourEl=null;
 function _tourCleanDOM(){
-  document.querySelectorAll('#tourOverlay,.tour-overlay,#tourTooltip,.tour-tooltip').forEach(el=>el.remove());
+  document.querySelectorAll('#tourOverlay,.tour-overlay,#tourTooltip,.tour-tooltip,#tourRing,.tour-ring').forEach(el=>el.remove());
+  _tourEl=null;
   document.querySelectorAll('.tour-highlight').forEach(el=>el.classList.remove('tour-highlight'));
 }
 
@@ -7400,8 +7386,7 @@ function showTourStep(idx){
   _tourCleanDOM();
   if(idx>=_tourSteps.length){endTour();return;}
   const step=_tourSteps[idx];
-  const isEN=lang==='en';
-  const text=isEN?step.en:step.pt;
+  const text=t(step.k);
   const total=_tourSteps.length;
   const pct=Math.round((idx+1)/total*100);
   const isFirst=idx===0;
@@ -7412,7 +7397,8 @@ function showTourStep(idx){
   clearTimeout(_tourTimer);
   _tourTimer=setTimeout(()=>{
     _tourTimer=null;
-    const el=step.sel?document.querySelector(step.sel):null;
+    const el=_tourPick(step.sel);
+    _tourEl=el;
 
     // Overlay
     const overlay=document.createElement('div');
@@ -7420,12 +7406,17 @@ function showTourStep(idx){
     overlay.id='tourOverlay';
     document.body.appendChild(overlay);
 
-    // Highlight
+    // Destaque: anel fixo por cima; não muda position/z-index do elemento (barra inferior, lateral e Fredy)
     if(el){
-      el.classList.add('tour-highlight');
-      // rolagem instantânea: a posição do balão é calculada logo em seguida
       const tall=el.getBoundingClientRect().height>window.innerHeight*0.6;
+      // rolagem instantânea: a posição do balão é calculada logo em seguida
       el.scrollIntoView({behavior:'auto',block:tall?'start':'center'});
+      overlay.classList.add('tour-has-ring');
+      const ring=document.createElement('div');
+      ring.className='tour-ring';
+      ring.id='tourRing';
+      document.body.appendChild(ring);
+      _tourPlaceRing(ring,el);
     }
 
     // Tooltip
@@ -7436,15 +7427,15 @@ function showTourStep(idx){
     const navBtns=isLast
       ?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
           <button class="tour-btn-next" onclick="startPinSetup();endTour()" style="width:100%">
-            ${isEN?'Set up PIN now':'Configurar PIN agora'} <svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>
+            ${esc(t('tour2_pin_cta'))} <svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>
           </button>
           <button class="tour-btn-prev" onclick="endTour()" style="width:100%;text-align:center">
-            ${isEN?'Do it later':'Fazer depois'}
+            ${esc(t('tour2_later'))}
           </button>
         </div>`
       :`<div class="tour-btns">
-          ${!isFirst?`<button class="tour-btn-prev" onclick="tourPrev()">← ${isEN?'Back':'Anterior'}</button>`:'<span></span>'}
-          <button class="tour-btn-next" onclick="tourNext()">${isEN?'Next':'Próximo'} →</button>
+          ${!isFirst?`<button class="tour-btn-prev" onclick="tourPrev()">← ${esc(t('tour2_back'))}</button>`:'<span></span>'}
+          <button class="tour-btn-next" onclick="tourNext()">${esc(t('tour2_next'))} →</button>
         </div>`;
 
     tooltip.innerHTML=`
@@ -7502,6 +7493,15 @@ function tourNext(){
 function tourPrev(){
   if(_tourStep>0){_tourStep--;showTourStep(_tourStep);}
 }
+function _tourReflow(){
+  const ring=document.getElementById('tourRing');
+  if(!ring||!_tourEl||!_tourEl.isConnected) return;
+  _tourPlaceRing(ring,_tourEl);
+  const tip=document.getElementById('tourTooltip');
+  if(tip) _tourPositionTooltip(tip,_tourEl);
+}
+window.addEventListener('scroll',_tourReflow,{passive:true});
+window.addEventListener('resize',_tourReflow);
 
 function endTour(){
   clearTimeout(_tourTimer);_tourTimer=null;
