@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1795118613">
+<link rel="stylesheet" href="/login/css/app.css?v=1796397251">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1314,8 +1314,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1795118613"></script>
-<script src="/login/js/fredy-rig.js?v=1795118613"></script>
+<script src="/login/js/i18n.js?v=1796397251"></script>
+<script src="/login/js/fredy-rig.js?v=1796397251"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -1903,7 +1903,7 @@ async function loadFromSupabase(){
     day:x.day, day2:x.day2??null, month:x.month, year:x.year, cat:x.cat,
     note:x.note, locked:x.locked, start_date:x.start_date||null, end_date:x.end_date||null,
     pause_from:x.pause_from||null, pause_until:x.pause_until||null, metaId:x.meta_id, metaEnd:x.meta_end?(typeof x.meta_end==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.meta_end)?new Date(x.meta_end+'T00:00:00'):new Date(x.meta_end)):null,
-    pagamentos:x.pagamentos||[], owner:x.owner||null
+    pagamentos:x.pagamentos||[], owner:x.owner||null, day_hist:Array.isArray(x.day_hist)&&x.day_hist.length?x.day_hist:null
   }));
   metas = (m.data||[]).map(x=>({
     id:x.id, name:x.name, val:x.val,
@@ -1987,11 +1987,12 @@ async function saveBill(b){
   if(b.start_date) payload.start_date=b.start_date; // coluna opcional (despesa nova não pesa no passado)
   payload.end_date=b.end_date??null;
   payload.day2=b.day2??null; // coluna: 20261114010000_bills_day2.sql
+  payload.day_hist=Array.isArray(b.day_hist)&&b.day_hist.length?b.day_hist:null; // coluna: 20261204120000_bills_day_hist.sql (troca de dia de conta mensal)
   if(b.pause_from||b.pause_until){payload.pause_from=b.pause_from||null;payload.pause_until=b.pause_until||null;}
   let {data,error}=await _supa.from('bills').upsert(payload,{onConflict:'id'}).select();
   for(let i=0;error&&(error.code==='42703'||error.code==='PGRST204')&&i<3;i++){
     const col=error.message?.match(/["']([\w]+)["']/)?.[1];
-    if(!col||!(col in payload)||(col==='end_date'&&b.end_date)||(col==='day2'&&b.day2))break; // 2º dia sem coluna: falha com aviso (não perde o dia calado)
+    if(!col||!(col in payload)||(col==='end_date'&&b.end_date)||(col==='day2'&&b.day2)||(col==='day_hist'&&payload.day_hist))break; // 2º dia ou histórico do dia sem coluna: falha com aviso (não perde o dia calado)
     payload={...payload};delete payload[col];
     ({data,error}=await _supa.from('bills').upsert(payload,{onConflict:'id'}).select());
   }
@@ -2189,6 +2190,31 @@ function _billPausedOn(b,date){if(!b||!b.pause_from||!b.pause_until)return false
 function _endedOn(x,date){return !!(x&&x.end_date&&x.type!=='once'&&_dateToStr(date)>x.end_date);}
 function _metaEndDate(x){if(x instanceof Date)return x;const v=String(x||'');return /^\d{4}-\d{2}-\d{2}$/.test(v)?new Date(v+'T00:00:00'):new Date(v);}
 function _dayHit(day,d,y,m){if(!day)return false;const last=new Date(y,m+1,0).getDate();return (day===99||day>last)?d===last:d===day;}
+// Dia em vigor de uma conta MENSAL no mês (y, m 0-11): a 1ª entrada de day_hist com (1º dia do mês) < until dá o dia; senão b.day. Outros tipos e day_hist vazio: b.day (igual a antes).
+function _billDayIn(b,y,m){
+  if(!b||b.type!=='monthly'||!Array.isArray(b.day_hist)||!b.day_hist.length)return b?b.day:undefined;
+  const k=y+'-'+String(m+1).padStart(2,'0')+'-01';
+  for(const h of b.day_hist){if(h&&typeof h.until==='string'&&k<h.until)return Number(h.day);}
+  return b.day;
+}
+// Troca do dia de uma conta MENSAL (regra de 04/12/2026; datas locais). Pura: não grava nem muda b. now = Date; D = data do saldo 'YYYY-MM-DD' ou null; X = dia novo.
+// Devolve {day, day_hist, m0, later, vDay}: m0 = 'YYYY-MM-01' em que X começa (null no atalho); later = m0 depois deste mês; vDay = dia da ocorrência deste mês pelo dia em vigor (null se não há).
+function _billDaySwap(b,X,now,D){
+  const t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),y=t0.getFullYear(),m=t0.getMonth(),x=Number(X);
+  const pg=(b.pagamentos||[]).filter(p=>p&&p.paid),hist0=Array.isArray(b.day_hist)&&b.day_hist.length?b.day_hist:null;
+  if(b.start_date&&b.start_date>=_dateToStr(t0)&&!pg.length)return {day:x,day_hist:hist0,m0:null,later:false,vDay:null};
+  const paidIn=k=>{const a=new Date(y,m+k,1);return pg.some(p=>Number(p.year)===a.getFullYear()&&Number(p.month)===a.getMonth());};
+  const occ=dd=>{if(!dd)return null;const last=new Date(y,m+1,0).getDate(),o=new Date(y,m,(dd===99||dd>last)?last:dd);return _billHit({...b,type:'monthly',day:dd,day_hist:null},o)?o:null;};
+  const ok=o=>!!o&&o>=t0&&(!D||_dateToStr(o)>D);
+  const V=occ(Number(_billDayIn(b,y,m))),N=occ(x);
+  let n0=(ok(V)&&ok(N)&&!paidIn(0))?0:1;
+  for(let j=12;j>=n0;j--)if(paidIn(j)){n0=j+1;break;}
+  const m0=_dateToStr(new Date(y,m+n0,1)),h=hist0?hist0.map(e=>({until:String(e.until),day:Number(e.day)})):[];while(h.length>1&&h[h.length-2].until>=m0)h.pop();const U=h[h.length-1];
+  let day=Number(b.day);
+  if(U&&U.until>=m0){U.until=m0;if(x===U.day)h.pop();day=x;}
+  else if(x!==day){h.push({until:m0,day});day=x;}
+  return {day,day_hist:h.length?h:null,m0,later:n0>0,vDay:V?V.getDate():null};
+}
 // Renda "a cada 2 semanas" (every2w): cai a cada 14 dias a partir de start_date ('YYYY-MM-DD' local).
 // Dias inteiros via Date.UTC (horário de verão não muda a conta). O dia da semana vem da própria âncora.
 function _e2wDay(s){const p=String(s||'').split('-').map(Number);return (p.length===3&&p[0]&&p[1]&&p[2])?p:null;}
@@ -2237,7 +2263,7 @@ function _billHit(b,date){
     if(_endedOn(b,date)) return false;
   }
   if(_billPausedOn(b,date)) return false;
-  if(b.type==='monthly'||b.type==='extra') return _dayHit(b.day,d,y,m);
+  if(b.type==='monthly'||b.type==='extra') return _dayHit(b.type==='monthly'?_billDayIn(b,y,m):b.day,d,y,m);
   if(b.type==='biweekly') return _dayHit(b.day,d,y,m)||_dayHit(b.day2,d,y,m);
   if(b.type==='once') return b.year===y&&b.month===m&&b.day===d;
   if(b.type==='weekly') return date.getDay()===b.day&&(!b.metaEnd||date<=_metaEndDate(b.metaEnd));
@@ -2324,7 +2350,7 @@ function _mesHasOverdue(bs,now){
       if(dueY>=t0||!_billHit(b,dueY)) return false;
       return !(b.pagamentos||[]).some(pg=>pg.year===t0.getFullYear()&&pg.month===t0.getMonth());
     }
-    const due=new Date(t0.getFullYear(),t0.getMonth(),Number(b.day));
+    const due=new Date(t0.getFullYear(),t0.getMonth(),Number(b.type==='monthly'?_billDayIn(b,t0.getFullYear(),t0.getMonth()):b.day));
     if(due>=t0||_endedOn(b,due)) return false;
     return !(b.pagamentos||[]).some(pg=>pg.year===t0.getFullYear()&&pg.month===t0.getMonth());
   });
@@ -3242,7 +3268,7 @@ async function saveEnd(){
     const p=v.split('-').map(Number),a=new Date(p[0],p[1]-1,p[2]);
     // Reativar = linha nova (a antiga fica intacta; o buraco continua vazio)
     const n={...x,id:newId(),start_date:v,end_date:null,locked:false};
-    if(kind==='bill'){n.pagamentos=[];n.pause_from=null;n.pause_until=null;}
+    if(kind==='bill'){n.pagamentos=[];n.pause_from=null;n.pause_until=null;n.day_hist=null;}
     if(x.type==='every2w'){n.dow=a.getDay();n.day=a.getDate();n.month=a.getMonth();n.year=a.getFullYear();}
     (kind==='renda'?rendas:bills).push(n);closeEndModal();
     if((kind==='renda'?await saveRenda(n):await saveBill(n))===false){if(kind==='renda')rendas=rendas.filter(z=>z.id!==n.id);else bills=bills.filter(z=>z.id!==n.id);}
@@ -3439,7 +3465,13 @@ function makeBillRow(b){
   return row;
 }
 async function toggleLock(id){const b=bills.find(x=>x.id===id);if(b){b.locked=!b.locked;await saveBill(b);renderBills();}}
-async function updateBill(id,f,v){const b=bills.find(x=>x.id===id);if(!b)return;if(f==='val')b.val=parseFloat(v)||0;if(f==='day'){const d=_validDay(v);if(d===null){_showToast(t('field_err_day'));renderBills();return;}b.day=d;}if(f==='day2'){const s=String(v).trim(),d=s===''?null:_validDay(s);if(s!==''&&d===null){_showToast(t('field_err_day'));renderBills();return;}b.day2=d;}if(f==='dow')b.day=Number(v);await saveBill(b);if(b.type==='biweekly')renderBills();rebuild();}
+async function updateBill(id,f,v){const b=bills.find(x=>x.id===id);if(!b)return;let _dA=null;if(f==='val')b.val=parseFloat(v)||0;if(f==='day'){const d=_validDay(v);if(d===null){_showToast(t('field_err_day'));renderBills();return;}if(b.type==='monthly'&&d!==Number(b.day))_dA=_billDayApply(b,d);else b.day=d;}if(f==='day2'){const s=String(v).trim(),d=s===''?null:_validDay(s);if(s!==''&&d===null){_showToast(t('field_err_day'));renderBills();return;}b.day2=d;}if(f==='dow')b.day=Number(v);const _ok=await saveBill(b);if(_dA&&_ok===false){b.day=_dA.old.day;b.day_hist=_dA.old.day_hist;renderBills();}else if(_dA&&_dA.note)_showToast(_dA.note,'#475569');if(b.type==='biweekly')renderBills();rebuild();}
+// Troca do dia de conta MENSAL (edição rápida, janela do dia e Fredy): aplica _billDaySwap em b. Devolve {old, note}: old = para desfazer se o salvar falhar; note = aviso quando o dia novo só vale depois deste mês ('' se não).
+function _billDayApply(b,X){
+  const old={day:b.day,day_hist:b.day_hist??null},r=_billDaySwap(b,X,new Date(),_mesBalD());
+  b.day=r.day;b.day_hist=r.day_hist;
+  return {old,note:(r.later&&r.vDay)?t('bill_day_later')(t('months_long')[Number(r.m0.slice(5,7))-1],r.vDay):''};
+}
 
 // Day edit bottom sheet
 let _dayEdit=null;
@@ -3523,13 +3555,15 @@ async function saveDayEdit(){
   if((type==='monthly'||type==='extra'||type==='biweekly')&&_validDay(v0.value)===null&&!(String(v0.value).trim()==='99'&&item.day===99)){_fieldBad(v0,t('field_err_day'));return;}
   if(type==='biweekly'){const v1=document.getElementById('dei1');if(v1&&String(v1.value).trim()!==''&&_validDay(v1.value)===null){_fieldBad(v1,t('field_err_day'));return;}}
   if(type==='yearly'){const m1=document.getElementById('dei1');if(!m1||m1.value===''||isNaN(Number(m1.value))){_fieldBad(m1||v0,t('field_err_month'));return;}if(_validDay(v0.value)===null){_fieldBad(v0,t('field_err_day'));return;}}
-  const _was=item.type;
+  const _was=item.type;let _dA=null;
   item.type=type;
+  if(itemType==='bill'&&type!=='monthly')item.day_hist=null;
   if(type==='weekly'){
     const val=parseInt(v0.value);
     if(itemType==='renda')item.dow=val; else item.day=val;
   } else if(type==='monthly'||type==='extra'){
-    item.day=_validDay(v0.value)||item.day;
+    const _nd=_validDay(v0.value)||item.day;
+    if(itemType==='bill'&&_was==='monthly'&&type==='monthly'&&Number(_nd)!==Number(item.day))_dA=_billDayApply(item,_nd);else item.day=_nd;
   } else if(type==='biweekly'){
     const v1=document.getElementById('dei1');
     item.day=_validDay(v0.value)||item.day;
@@ -3548,7 +3582,7 @@ async function saveDayEdit(){
   if(catEl&&itemType==='bill') item.cat=catEl.value;
   item.owner=window._editOwner||item.owner||'user';
   if(itemType==='renda'){await saveRenda(item);buildRendaList();}
-  else{await saveBill(item);renderBills();}
+  else{const _ok=await saveBill(item);if(_dA&&_ok===false){item.day=_dA.old.day;item.day_hist=_dA.old.day_hist;}else if(_dA&&_dA.note)_showToast(_dA.note,'#475569');renderBills();}
   rebuild();
   closeDayEditModal();
 }
@@ -4677,7 +4711,7 @@ function getBillsDueSoon(daysAhead){
       if(seen.has(key)) return;
       let isDue=false;
       if(b.type==='monthly'||b.type==='extra'){
-        const bd=Number(b.day);
+        const bd=Number(b.type==='monthly'?_billDayIn(b,yr,mon):b.day);
         isDue=bd===day||(bd===99&&day===lastDay);
       } else if(b.type==='biweekly'){
         isDue=_dayHit(Number(b.day),day,yr,mon)||_dayHit(Number(b.day2),day,yr,mon);
@@ -7295,7 +7329,7 @@ async function gcalCreateEvents(type,token){
       for(let i=0;i<13;i++){
         const base=new Date(today.getFullYear(),today.getMonth()+i,1);
         const maxDay=new Date(base.getFullYear(),base.getMonth()+1,0).getDate();
-        const day=item.day===99?maxDay:Math.min(item.day||1,maxDay);
+        const _d0=type==='bills'?_billDayIn(item,base.getFullYear(),base.getMonth()):item.day;const day=_d0===99?maxDay:Math.min(_d0||1,maxDay);
         const d=new Date(base.getFullYear(),base.getMonth(),day);
         if(d>=today&&d<=endOf12m) events.push({date:d,name,val});
       }
@@ -9040,9 +9074,9 @@ async function _aiDoActions(actions){
         } else if(tbl==='bills'){
           const b=it;
           if(d.name!=null)b.name=d.name;if(d.val!=null)b.val=Number(d.val);
-          if(d.type!=null&&_AI_TYPES.bills.includes(d.type))b.type=d.type;if(d.day!=null){const nd=_aiDay(b.type,d.day);if(nd!=null)b.day=nd;}if(d.day2!==undefined)b.day2=b.type==='biweekly'?_aiDay('monthly',d.day2):null;
+          const _bt=b.type;let _dA=null;if(d.type!=null&&_AI_TYPES.bills.includes(d.type))b.type=d.type;if(b.type!=='monthly')b.day_hist=null;if(d.day!=null){const nd=_aiDay(b.type,d.day);if(nd!=null){if(_bt==='monthly'&&b.type==='monthly'&&nd!==Number(b.day))_dA=_billDayApply(b,nd);else b.day=nd;}}if(d.day2!==undefined)b.day2=b.type==='biweekly'?_aiDay('monthly',d.day2):null;
           if(d.cat!=null&&CATS[d.cat])b.cat=d.cat;if(d.note!=null)b.note=d.note;
-          await saveBill(b);results.push(`✓ ${lang==='en'?'Updated':'Atualizada'}: ${b.name} — ${fmt(b.val)}`);
+          const _okB=await saveBill(b);if(_dA&&_okB===false){b.day=_dA.old.day;b.day_hist=_dA.old.day_hist;}results.push(`✓ ${lang==='en'?'Updated':'Atualizada'}: ${b.name} — ${fmt(b.val)}`);if(_dA&&_dA.note&&_okB!==false)results.push(_dA.note);
         } else if(tbl==='metas'){
           const m=it;
           if(d.name!=null)m.name=d.name;if(d.val!=null)m.val=Number(d.val);
@@ -9147,7 +9181,7 @@ function _aiSystemPrompt(){
   const snap={
     ...(cal?{calendar:cal}:{}),
     rendas: rendas.map(r=>({name:r.name,val:r.val,type:r.type,day:r.day,...(cpl?{owner:_effOwner(r,metas,true)}:{}),...(r.type==='every2w'?{dow:r.dow,start_date:r.start_date}:{}),...(r.type==='yearly'?{month:r.month!=null&&r.month!==''?Number(r.month)+1:null}:{}),...(r.type!=='once'&&r.end_date?{end_date:r.end_date,...(_endedOn(r,new Date())?{ended:true}:{})}:{})})),
-    bills: bills.filter(b=>!b.metaId).map(b=>({name:b.name,val:b.val,type:b.type,cat:b.cat,day:b.day,...(b.type==='biweekly'?{day2:b.day2??null}:{}),...(b.type==='yearly'?{month:b.month!=null&&b.month!==''?Number(b.month)+1:null}:{}),...(cpl?{owner:_effOwner(b,metas,true)}:{}),...(_billPausedOn(b,new Date())?{paused_until:b.pause_until}:{}),...(b.type!=='once'&&b.end_date?{end_date:b.end_date,...(_endedOn(b,new Date())?{ended:true}:{})}:{})})),
+    bills: bills.filter(b=>!b.metaId).map(b=>({name:b.name,val:b.val,type:b.type,cat:b.cat,day:b.day,...(b.type==='monthly'&&Number(_billDayIn(b,new Date().getFullYear(),new Date().getMonth()))!==Number(b.day)?{day_this_month:Number(_billDayIn(b,new Date().getFullYear(),new Date().getMonth()))}:{}),...(b.type==='biweekly'?{day2:b.day2??null}:{}),...(b.type==='yearly'?{month:b.month!=null&&b.month!==''?Number(b.month)+1:null}:{}),...(cpl?{owner:_effOwner(b,metas,true)}:{}),...(_billPausedOn(b,new Date())?{paused_until:b.pause_until}:{}),...(b.type!=='once'&&b.end_date?{end_date:b.end_date,...(_endedOn(b,new Date())?{ended:true}:{})}:{})})),
     metas: metas.map(m=>{const mb=m.billId?bills.find(x=>x.id===m.billId):null;return {name:m.name,val:m.val,done:m.done,...(cpl?{owner:_effOwner(m,metas,true)}:{}),saved:_metaSaved(m),per_week:m.needPerWeek||null,target:`${m.year}-${String(m.month+1).padStart(2,'0')}-${String(m.day||28).padStart(2,'0')}`,...(mb&&_billPausedOn(mb,new Date())?{paused_until:mb.pause_until}:{})};}),
     dividas: dividas.map(d=>({name:d.name,total:d.total,remaining:d.remaining,juros:d.juros,...(cpl?{owner:_effOwner(d,metas,true)}:{})})),
   };
