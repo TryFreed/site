@@ -32,7 +32,7 @@ window._gsTimeout = setTimeout(function(){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/login/css/app.css?v=1796414417">
+<link rel="stylesheet" href="/login/css/app.css?v=1796832512">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1179,11 +1179,11 @@ window._gsTimeout = setTimeout(function(){
     <div class="pw-logo">TryFreed</div>
     <div class="pw-paid" id="pwPaid" role="status" aria-live="polite" style="display:none">
       <div class="pw-spin" aria-hidden="true"></div>
-      <div class="pw-title" id="pwPaidTitle">Confirmando seu pagamento</div>
+      <div class="pw-title" id="pwPaidTitle">Confirmando sua assinatura</div>
       <div class="pw-sub" id="pwPaidSub">Leva só alguns segundos. O app abre sozinho.</div>
     </div>
-    <div class="pw-title" id="pwTitle">Assine para continuar</div>
-    <div class="pw-sub" id="pwSub">Escolha seu plano</div>
+    <div class="pw-title" id="pwTitle">Comece com 7 dias grátis</div>
+    <div class="pw-sub" id="pwSub">Escolha seu plano. Hoje você não paga nada.</div>
     <div class="pw-features">
       <span><span class="pw-check">✓</span> <span id="pwF1">Controle de gastos</span></span>
       <span><span class="pw-check">✓</span> <span id="pwF2">Metas financeiras</span></span>
@@ -1208,7 +1208,8 @@ window._gsTimeout = setTimeout(function(){
           <li id="pwMB2">Assistente IA incluído</li>
           <li id="pwMB3">Cancele quando quiser</li>
         </ul>
-        <a href="https://buy.stripe.com/eVqfZh2BWby16Ax37I83C03" target="_blank" rel="noopener" class="pw-btn" id="pwMonthBtn">Começar</a>
+        <a href="https://buy.stripe.com/eVqfZh2BWby16Ax37I83C03" target="_blank" rel="noopener" class="pw-btn" id="pwMonthBtn">Começar 7 dias grátis</a>
+        <p class="pw-terms" id="pwMonthTerms"></p>
       </div>
       <div class="pw-plan pw-plan-featured">
         <div class="pw-badge" id="pwBadge">Mais popular</div>
@@ -1220,13 +1221,15 @@ window._gsTimeout = setTimeout(function(){
         <div class="pw-save" id="pwAnnualSave">Economize 17%</div>
         <ul class="pw-bullets">
           <li id="pwAB1">Tudo do plano mensal</li>
-          <li id="pwAB2">2 meses grátis</li>
+          <li id="pwAB2">17% a menos</li>
           <li id="pwAB3">Suporte prioritário</li>
         </ul>
-        <a href="https://buy.stripe.com/7sY5kD4K46dHbUR37I83C02" target="_blank" rel="noopener" class="pw-btn" id="pwAnnualBtn">Começar</a>
+        <a href="https://buy.stripe.com/7sY5kD4K46dHbUR37I83C02" target="_blank" rel="noopener" class="pw-btn" id="pwAnnualBtn">Começar 7 dias grátis</a>
+        <p class="pw-terms" id="pwAnnualTerms"></p>
       </div>
     </div>
-    <div class="pw-guarantee"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> <span id="pwGuarantee">Pagamento seguro via Stripe · Cancele a qualquer momento</span></div>
+    <p class="pw-how" id="pwHow"></p>
+    <div class="pw-guarantee"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> <span id="pwGuarantee">Garantia de 30 dias a partir da primeira cobrança, uma vez por conta. Pagamento seguro via Stripe.</span></div>
     <div class="pw-who" id="pwWho" style="display:none"><span id="pwWhoLbl">Você entrou como</span> <b id="pwWhoEmail"></b></div>
     <button class="pw-logout-btn" id="pwLogoutBtn" onclick="_supa.auth.signOut()">Entrar com outra conta</button>
   </div>
@@ -1342,8 +1345,8 @@ window._gsTimeout = setTimeout(function(){
   </div>
 </div>
 
-<script src="/login/js/i18n.js?v=1796414417"></script>
-<script src="/login/js/fredy-rig.js?v=1796414417"></script>
+<script src="/login/js/i18n.js?v=1796832512"></script>
+<script src="/login/js/fredy-rig.js?v=1796832512"></script>
 <script>
 // ── LAZY SCRIPT LOADER ────────────────────────────────────────────
 const _loadedScripts={};
@@ -1571,8 +1574,11 @@ function applyLang(){
     pwF1:'pw_f1',pwF2:'pw_f2',pwF3:'pw_f3',pwF4:'pw_f4',pwF5:'pw_f5',
     pwMB1:'pw_mb1',pwMB2:'pw_mb2',pwMB3:'pw_mb3',
     pwAB1:'pw_ab1',pwAB2:'pw_ab2',pwAB3:'pw_ab3',
-    pwGuarantee:'pw_guarantee'};
+    pwGuarantee:'pw_guarantee',pwHow:'pw_how'};
   Object.entries(_pw).forEach(([id,key])=>{const el=document.getElementById(id);if(el)el.textContent=t(key);});
+  // Teste grátis de 7 dias: a data da primeira cobrança (hoje + 7, no fuso de quem vê) fica ao lado de cada botão
+  {const d=new Date();d.setDate(d.getDate()+7);const ds=d.toLocaleDateString(lang==='en'?'en-US':'pt-BR',{day:'numeric',month:'short',year:'numeric'});
+   [['pwMonthTerms','pw_m_terms'],['pwAnnualTerms','pw_a_terms']].forEach(([id,key])=>{const el=document.getElementById(id);if(el)el.textContent=t(key).replace('{date}',ds);});}
   // Google Calendar section
   const hdCalTitle=document.getElementById('hdCalTitle');
   if(hdCalTitle) hdCalTitle.textContent='Google Calendar';
@@ -6091,9 +6097,9 @@ function showPaywall(){
   }
   const pwS=document.getElementById('paywallScreen');
   pwS.style.display='flex';pwS.scrollTop=0;
-  // Veio da landing com um plano escolhido: abre o checkout direto (uma vez)
-  let chosen=null;try{chosen=sessionStorage.getItem('tf_plan');sessionStorage.removeItem('tf_plan');}catch(e){}
-  if(_user&&(chosen==='monthly'||chosen==='annual')){ location.href=_stripeLink(chosen); }
+  // Veio da landing com um plano escolhido: desde o teste grátis (12/2026) NÃO abre mais o checkout direto.
+  // A pessoa precisa ver, ao lado do botão, a data e o valor da primeira cobrança antes de ir para o Stripe.
+  try{sessionStorage.removeItem('tf_plan');}catch(e){}
   // Voltou do pagamento: esconde os planos e espera a confirmação (checa a cada 2 s por até 1 minuto)
   const paid=!!_user&&_paidPending();
   const pwP=document.getElementById('pwPaid'), pwSl=document.getElementById('pwPaidSlow');
