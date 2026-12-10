@@ -64,6 +64,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .nav a.go{font:800 15px var(--font);text-decoration:none;min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;border:2px solid var(--ink)}
 .prog{position:absolute;left:0;bottom:-1px;height:3px;width:100%;background:var(--action);transform-origin:left;transform:scaleX(var(--p,0))}
 
+/* vídeo do tour: primeira coisa da página */
+.tourvid{padding-block:18px 0}
+.tourvid .wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.tourvid video{display:block;width:min(100%,420px);height:auto;aspect-ratio:9/16;max-height:82vh;border-radius:24px;background:#0A3BFF;box-shadow:0 24px 60px rgba(3,10,60,.35)}
+.tourvid p{text-align:center}
+
 /* hero */
 .hero{position:relative;overflow:hidden;padding-block:44px 36px}
 .aurora{position:absolute;inset:-20% -10% auto;height:120%;pointer-events:none;z-index:0;filter:blur(64px);opacity:.9}
@@ -189,6 +195,16 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
 </header>
 
 <main>
+  <div class="tourvid">
+    <div class="wrap">
+      <video controls playsinline preload="metadata" poster="/tour/tour-poster.jpg" width="720" height="1280" aria-label="Vídeo do tour do TryFreed: as 10 paradas do app em 76 segundos, com texto na tela e música, sem narração">
+        <source src="/tour/tour.mp4" type="video/mp4">
+        Seu navegador não toca este vídeo. O mesmo tour está escrito logo abaixo.
+      </video>
+      <p class="terms">Tour em vídeo, 1 min 16 s. Texto na tela e música, sem narração. Telas com exemplo ilustrativo.</p>
+    </div>
+  </div>
+
   <div class="hero">
     <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap">
